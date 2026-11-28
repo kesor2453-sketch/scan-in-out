@@ -143,12 +143,21 @@
           <button class="btn gray" onclick="exportCsv()">⬇️ ទាញយក CSV</button>
         </div>
         <div class="stats">
-          <div><b id="sIn">0</b><span class="muted">កំពុងក្នុងវេន</span></div>
-          <div><b id="sLate" style="color:var(--red)">0</b><span class="muted">យឺត</span></div>
-          <div><b id="sAbs" style="color:var(--orange)">0</b><span class="muted">មិនមានវេន</span></div>
+          <div><b id="sIn">0</b><span class="muted">កំពុងធ្វើការ</span></div>
+          <div><b id="sHrs" style="color:var(--blue)">0</b><span class="muted">ម៉ោងសរុបថ្ងៃនេះ</span></div>
+          <div><b id="sAbs" style="color:var(--orange)">0</b><span class="muted">មិនបានមក</span></div>
         </div>
-        <div class="scroll"><table><thead><tr><th>ឈ្មោះ</th><th>ចូល</th><th>ចេញ</th><th>ម៉ោង</th><th>ស្ថានភាព</th><th></th></tr></thead><tbody id="repBody"></tbody></table></div>
+        <div class="scroll"><table><thead><tr><th>ឈ្មោះ</th><th>ចូល</th><th>ចេញ</th><th>ម៉ោងថ្ងៃនេះ</th><th>សរុបវេន</th><th></th></tr></thead><tbody id="repBody"></tbody></table></div>
         <p class="muted" style="margin-top:10px" id="absList"></p>
+      </div>
+
+      <div class="card">
+        <h3>🗓️ សរុបប្រចាំខែ</h3>
+        <div class="grid2" style="margin-bottom:12px">
+          <input type="month" id="repMonth" onchange="loadMonth()">
+          <button class="btn gray" onclick="exportMonth()">⬇️ CSV តាមថ្ងៃ</button>
+        </div>
+        <div class="scroll"><table><thead><tr><th>ឈ្មោះ</th><th>ចំនួនថ្ងៃ</th><th>ចំនួនដង</th><th>ម៉ោងសរុប</th></tr></thead><tbody id="monBody"></tbody></table></div>
       </div>
 
       <div class="card">
@@ -170,12 +179,9 @@
       </div>
 
       <div class="card">
-        <h3>🕖 ការកំណត់វេន</h3>
+        <h3>🔐 ការកំណត់</h3>
         <div class="grid2">
-          <div><label>ម៉ោងចាប់ផ្តើម/បញ្ចប់វេន</label><input id="setStart" type="time"></div>
-          <div><label>ឯកតាវេន</label><select id="setUnit"><option value="12">12 ម៉ោង (07:00 / 19:00)</option><option value="24">24 ម៉ោង (07:00 តែប៉ុណ្ណោះ)</option></select></div>
-          <div><label>នាទីអនុគ្រោះ</label><input id="setGrace" type="number" min="0"></div>
-          <div><label>ស្កេនចេញពេលដាច់ WiFi</label><select id="setOff"><option value="1">អនុញ្ញាត (កត់សម្គាល់)</option><option value="0">មិនអនុញ្ញាត</option></select></div>
+          <div><label>ស្កេនចេញពេលដាច់ WiFi (Shortcut)</label><select id="setOff"><option value="1">អនុញ្ញាត (កត់សម្គាល់)</option><option value="0">មិនអនុញ្ញាត</option></select></div>
           <div><label>PIN Admin ថ្មី (ទុកទទេ = មិនប្តូរ)</label><input id="setAdmin" type="password" inputmode="numeric" maxlength="6"></div>
         </div>
         <button class="btn" style="margin-top:12px" onclick="saveSettings()">💾 រក្សាទុក</button>
@@ -207,7 +213,7 @@ const firebaseConfig = {
 };
 /* ======================================================================= */
 
-const DEF = { workStart: '07:00', unitH: 12, graceMin: 10, minGapMin: 5, maxShiftH: 72, restH: 4, allowOutOffsite: true };
+const DEF = { minGapMin: 5, maxShiftH: 168, restH: 4, allowOutOffsite: true };   // វេនបើកលើស ៧ ថ្ងៃ = ភ្លេចស្កេនចេញ
 const KH_NUM = '០១២៣៤៥៦៧៨៩';
 const kh = s => String(s).replace(/\d/g, d => KH_NUM[d]);
 const DAYS = ['អាទិត្យ','ច័ន្ទ','អង្គារ','ពុធ','ព្រហស្បតិ៍','សុក្រ','សៅរ៍'];
@@ -243,13 +249,11 @@ function tick() {
 }
 setInterval(tick, 1000); tick();
 
-/* ព្រំដែនវេនជិតបំផុត (07:00 / 19:00) */
-function boundary(ts) {
-  const unit = Number(S.unitH || 24) * 60;
-  const d = pp(ts), tod = d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60;
-  const delta = ((tod - mins(S.workStart)) % unit + unit) % unit;
-  return { delta, unit, at: ts + (delta < unit / 2 ? -delta : unit - delta) * 60000 };
-}
+/* ម៉ោងនៃវេនមួយ ដែលធ្លាក់ក្នុងចន្លោះ [a, b) */
+const endOf = v => v.outTs || (v.forgot ? v.inTs : now());
+const overlapH = (v, a, b) => Math.max(0, Math.min(endOf(v), b) - Math.max(v.inTs, a)) / 36e5;
+const fh = h => (Math.round(h * 100) / 100).toFixed(2);
+const noteOf = v => [v.offsite ? 'ចេញពេលដាច់ WiFi' : '', v.forgot ? '⚠️ ភ្លេចស្កេនចេញ' : ''].filter(Boolean).join(' · ');
 
 async function sha(t) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('scan-in-out:' + t));
@@ -311,7 +315,6 @@ async function init() {
     const act = Object.entries(staff).filter(([, v]) => v.active !== false).sort((a, b) => a[1].name.localeCompare(b[1].name));
     const sel = $('staff'), keep = sel.value;
     sel.innerHTML = '<option value="">— ជ្រើសរើសឈ្មោះ —</option>' + act.map(([id, v]) => `<option value="${id}">${v.name}</option>`).join('');
-    $('hours').textContent = `វេនចាប់ផ្តើម/បញ្ចប់ ${kh(S.workStart)}` + (Number(S.unitH) === 12 ? ` ឬ ${kh(hm(dayStart('2000-01-01') + (mins(S.workStart) + 720) * 60000))}` : '');
 
     const saved = keep || ls.get('att_staff');
     if (saved && staff[saved]) {
@@ -346,13 +349,13 @@ function renderToday() {
   if (o) {
     $('cardTitle').textContent = '🟢 កំពុងក្នុងវេន';
     $('tIn').textContent = sd(o.inTs); $('tOut').textContent = '--:--';
-    $('tStatus').textContent = `${o.status} · បានធ្វើការ ${kh(((now() - o.inTs) / 36e5).toFixed(1))} ម៉ោង`;
+    $('tStatus').textContent = `បានធ្វើការ ${kh(fh((now() - o.inTs) / 36e5))} ម៉ោង`;
     btn.textContent = '👋 ស្កេនចេញ (បញ្ចប់វេន)'; btn.className = 'big out'; btn.disabled = !ipOk;
   } else {
     $('cardTitle').textContent = l ? '📋 វេនចុងក្រោយ' : '📋 វេន';
     $('tIn').textContent = l ? sd(l.inTs) : '--:--';
     $('tOut').textContent = l ? (l.forgot ? 'ភ្លេចស្កេន' : sd(l.outTs)) : '--:--';
-    $('tStatus').textContent = l ? l.status + (l.hours ? ` · ${kh(l.hours)} ម៉ោង` : '') : 'មិនទាន់មានវេន';
+    $('tStatus').textContent = l ? [l.hours ? `សរុប ${kh(l.hours)} ម៉ោង` : '', noteOf(l)].filter(Boolean).join(' · ') : 'មិនទាន់មានវេន';
     btn.textContent = '✋ ស្កេនចូល (ចាប់ផ្តើមវេន)'; btn.className = 'big'; btn.disabled = !id || !ipOk;
   }
 }
@@ -383,14 +386,14 @@ async function punch(mode, src) {
 }
 
 async function doPunch(id, st, mode, src) {
-  const t = now(), grace = Number(S.graceMin || 0);
+  const t = now();
   const notWifi = new Error('❌ មិនមែន WiFi កន្លែងធ្វើការទេ (IP ' + (myIp || '?') + ')។ សូមភ្ជាប់ WiFi កន្លែងធ្វើការ ហើយបិទ Mobile Data / VPN');
   const state = await stateOf(id);
   let open = await shiftOf(state.open);
 
   // វេនបើកយូរពេក → ភ្លេចស្កេនចេញ
   if (open && (t - open.inTs) / 36e5 > Number(S.maxShiftH || 72) && mode !== 'out') {
-    await db.collection('shifts').doc(open.key).update({ forgot: true, status: open.status + ' / ⚠️ ភ្លេចស្កេនចេញ' });
+    await db.collection('shifts').doc(open.key).update({ forgot: true });
     await STATE(id).set({ open: null }, { merge: true });
     open = null;
   }
@@ -404,18 +407,16 @@ async function doPunch(id, st, mode, src) {
       if (last && last.outTs && (t - last.outTs) / 36e5 < Number(S.restH || 0))
         return { type: 'rest', msg: st.name + ' ទើបចេញវេន ' + sdl(last.outTs) + ' — មិនស្កេនចូលអូតូ' };
     }
-    const b = boundary(t), late = Math.round(b.delta);
-    const status = (late > grace && late < b.unit / 2) ? 'យឺត ' + late + ' នាទី' : 'ទាន់ម៉ោង';
     const ref = db.collection('shifts').doc();
     const ok = await db.runTransaction(async tx => {        // ការពារស្កេនជាន់
       const cs = await tx.get(STATE(id));
       if (cs.exists && cs.data().open) return false;
-      tx.set(ref, { staffId: id, name: st.name, inTs: t, inDate: ymd(t), status, ipIn: myIp, device: (src === 'shortcut' ? 'Shortcut ' : '') + device });
+      tx.set(ref, { staffId: id, name: st.name, inTs: t, inDate: ymd(t), ipIn: myIp, device: (src === 'shortcut' ? 'Shortcut ' : '') + device });
       tx.set(STATE(id), { open: ref.id, last: ref.id }, { merge: true });
       return true;
     });
     if (!ok) return { type: 'already', msg: st.name + ' កំពុងក្នុងវេនរួចហើយ' };
-    return { type: 'in', msg: `${st.name}\nចូល ${sdl(t)}\n${status}` };
+    return { type: 'in', msg: `${st.name}\nចូល ${sdl(t)}` };
   }
 
   /* ===== មានវេនកំពុងបើក ===== */
@@ -426,18 +427,11 @@ async function doPunch(id, st, mode, src) {
   if (gapMin < Number(S.minGapMin || 0)) return { type: 'none', msg: 'ទើបតែស្កេនចូល (' + sdl(open.inTs) + ')។ រង់ចាំបន្តិចសិន' };
 
   const hours = (gapMin / 60).toFixed(2);
-  const b = boundary(open.inTs), unitMs = b.unit * 60000;
-  const n = Math.max(1, Math.round((t - b.at) / unitMs));
-  const diff = Math.round((t - (b.at + n * unitMs)) / 60000);
-  let status = open.status + ' · វេន ' + (n * b.unit / 60) + 'ម៉ោង';
-  if (diff < -grace) status += ' / ចេញមុន ' + (-diff) + ' នាទី';
-  else if (diff > grace) status += ' / លើសម៉ោង ' + diff + ' នាទី';
-  if (offsite) status += ' (ចេញពេលដាច់ WiFi)';
   const b2 = db.batch();
-  b2.update(db.collection('shifts').doc(open.key), { outTs: t, hours, status, ipOut: myIp });
+  b2.update(db.collection('shifts').doc(open.key), { outTs: t, hours, offsite, ipOut: myIp });
   b2.set(STATE(id), { open: null }, { merge: true });
   await b2.commit();
-  return { type: 'out', msg: `${st.name}\nចូល ${sdl(open.inTs)} → ចេញ ${sdl(t)}\nធ្វើការ ${hours} ម៉ោង\n${status}` };
+  return { type: 'out', msg: `${st.name}\nចូល ${sdl(open.inTs)} → ចេញ ${sdl(t)}\nធ្វើការសរុប ${hours} ម៉ោង` + (offsite ? '\n(ចេញពេលដាច់ WiFi)' : '') };
 }
 
 async function copyLink(mode) {
@@ -452,7 +446,7 @@ function closeToast() { $('toast').style.display = 'none'; }
 /* ===== Admin ===== */
 function openAdmin() {
   $('admin').style.display = 'block';
-  $('repDate').value = ymd(now());
+  $('repDate').value = ymd(now()); $('repMonth').value = ymd(now()).slice(0, 7);
   $('qrImg').src = 'https://api.qrserver.com/v1/create-qr-code/?size=440x440&margin=10&data=' + encodeURIComponent(PAGE_URL);
 }
 function closeAdmin() { $('admin').style.display = 'none'; init(); }
@@ -463,8 +457,8 @@ async function adminLogin() {
   if (s.adminPinHash !== await sha($('adminPin').value.trim())) return toast('❌', 'មិនអាចចូល', 'PIN អ្នកគ្រប់គ្រងមិនត្រឹមត្រូវ');
   adminOk = true; S = { ...DEF, ...s };
   $('adminLogin').style.display = 'none'; $('adminBody').style.display = '';
-  $('setStart').value = S.workStart; $('setUnit').value = String(S.unitH); $('setGrace').value = S.graceMin; $('setOff').value = S.allowOutOffsite === false ? '0' : '1';
-  loadReport();
+  $('setOff').value = S.allowOutOffsite === false ? '0' : '1';
+  loadReport(); loadMonth();
 }
 
 async function loadReport() {
@@ -480,12 +474,14 @@ async function loadReport() {
   rows.sort((a, b) => a.inTs - b.inTs);
   const seen = rows.map(r => r.staffId);
   const noShift = Object.entries(staff).filter(([id, v]) => v.active !== false && !seen.includes(id)).map(([, v]) => v.name);
-  report = { date, rows, noShift };
+  report = { date, d0, d1, rows, noShift };
   $('sIn').textContent = kh(rows.filter(r => !r.outTs && !r.forgot).length);
-  $('sLate').textContent = kh(rows.filter(r => r.inDate === date && /យឺត/.test(r.status)).length);
+  $('sHrs').textContent = kh(fh(rows.reduce((t, r) => t + overlapH(r, d0, d1), 0)));
   $('sAbs').textContent = kh(noShift.length);
-  $('repBody').innerHTML = rows.map(r => `<tr><td>${r.name}</td><td>${sd(r.inTs)}</td><td>${r.outTs ? sd(r.outTs) : r.forgot ? '⚠️' : '🟢 ក្នុងវេន'}</td><td>${r.hours || (r.outTs || r.forgot ? '-' : ((now() - r.inTs) / 36e5).toFixed(1))}</td><td><span class="tag ${/យឺត|មុន|ភ្លេច|ដាច់/.test(r.status) ? 'late' : ''}">${r.status}</span></td><td>${!r.outTs && !r.forgot ? `<button class="btn gray" style="padding:4px 8px" onclick="forceOut('${r.key}','${r.staffId}')">បិទវេន</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">គ្មានទិន្នន័យ</td></tr>';
-  $('absList').textContent = noShift.length ? '⚪ មិនមានវេន / មិនបានស្កេន៖ ' + noShift.join(', ') : '';
+  const cin = r => r.inTs >= d0 ? kh(hm(r.inTs)) : `<span class="muted">↩ ${sd(r.inTs)}</span>`;
+  const cout = r => r.forgot ? '⚠️' : !r.outTs ? (now() < d1 ? '🟢 កំពុងធ្វើ' : `<span class="muted">↪ បន្ត</span>`) : r.outTs < d1 ? kh(hm(r.outTs)) : `<span class="muted">↪ ${sd(r.outTs)}</span>`;
+  $('repBody').innerHTML = rows.map(r => `<tr><td>${r.name}${noteOf(r) ? `<br><span class="tag late">${noteOf(r)}</span>` : ''}</td><td>${cin(r)}</td><td>${cout(r)}</td><td><b>${kh(fh(overlapH(r, d0, d1)))}</b></td><td>${r.hours ? kh(r.hours) : r.forgot ? '-' : kh(fh((now() - r.inTs) / 36e5)) + '…'}</td><td>${!r.outTs && !r.forgot ? `<button class="btn gray" style="padding:4px 8px" onclick="forceOut('${r.key}','${r.staffId}')">បិទវេន</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">គ្មានទិន្នន័យ</td></tr>';
+  $('absList').textContent = noShift.length ? '⚪ មិនបានមកថ្ងៃនេះ៖ ' + noShift.join(', ') : '';
   myIp = await getIp();
   $('curIp').textContent = myIp || '?';
   const ips = ipList();
@@ -517,25 +513,53 @@ async function toggleStaff(id) {
 }
 async function forceOut(key, id) {
   if (!confirm('បិទវេននេះជា «ភ្លេចស្កេនចេញ»?')) return;
-  const s = await shiftOf(key);
-  await db.collection('shifts').doc(key).update({ forgot: true, status: s.status + ' / ⚠️ ភ្លេចស្កេនចេញ (Admin បិទ)' });
+  await db.collection('shifts').doc(key).update({ forgot: true });
   await STATE(id).set({ open: null }, { merge: true });
   loadReport();
 }
 async function saveSettings() {
-  const u = { workStart: $('setStart').value || '07:00', unitH: Number($('setUnit').value), graceMin: Number($('setGrace').value || 0), allowOutOffsite: $('setOff').value === '1' };
+  const u = { allowOutOffsite: $('setOff').value === '1' };
   const np = $('setAdmin').value.trim();
   if (np) { if (!/^\d{4,6}$/.test(np)) return toast('⚠️', 'PIN មិនត្រឹមត្រូវ', 'PIN Admin ត្រូវ ៤-៦ ខ្ទង់'); u.adminPinHash = await sha(np); }
   await SET().update(u); $('setAdmin').value = '';
   toast('✅', 'បានរក្សាទុក', ''); loadReport();
 }
+function csvDownload(rows, name) {
+  const csv = '\ufeff' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = name; a.click();
+}
 function exportCsv() {
   if (!report) return;
-  const rows = [['ឈ្មោះ', 'ចូល', 'ចេញ', 'ម៉ោងធ្វើការ', 'ស្ថានភាព'],
-    ...report.rows.map(r => [r.name, ymd(r.inTs) + ' ' + hm(r.inTs), r.outTs ? ymd(r.outTs) + ' ' + hm(r.outTs) : (r.forgot ? 'ភ្លេចស្កេន' : 'កំពុងក្នុងវេន'), r.hours || '', r.status]),
-    ...report.noShift.map(n => [n, '', '', '', 'មិនមានវេន'])];
-  const csv = '﻿' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `vattmean_${report.date}.csv`; a.click();
+  const { d0, d1 } = report;
+  csvDownload([['ឈ្មោះ', 'ចូល', 'ចេញ', 'ម៉ោងថ្ងៃនេះ', 'ម៉ោងសរុបវេន', 'សម្គាល់'],
+    ...report.rows.map(r => [r.name, ymd(r.inTs) + ' ' + hm(r.inTs), r.outTs ? ymd(r.outTs) + ' ' + hm(r.outTs) : (r.forgot ? '' : 'កំពុងធ្វើការ'), fh(overlapH(r, d0, d1)), r.hours || '', noteOf(r)]),
+    ...report.noShift.map(n => [n, '', '', '0', '', 'មិនបានមក'])], `vattmean_${report.date}.csv`);
+}
+
+/* ===== សរុបប្រចាំខែ (បំបែកម៉ោងតាមថ្ងៃ) ===== */
+let month = null;
+async function loadMonth() {
+  if (!adminOk) return;
+  const ym = $('repMonth').value; if (!ym) return;
+  const [y, m] = ym.split('-').map(Number), nd = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const m0 = dayStart(ym + '-01'), m1 = m0 + nd * 864e5;
+  const q = await db.collection('shifts').where('inTs', '>=', m0 - Number(S.maxShiftH || 168) * 36e5).where('inTs', '<', m1).get();
+  const per = {};
+  Object.entries(staff).forEach(([id, v]) => { if (v.active !== false) per[id] = { name: v.name, days: Array(nd).fill(0), shifts: 0 }; });
+  q.forEach(c => {
+    const v = c.data(); if (endOf(v) < m0) return;
+    const p = per[v.staffId] || (per[v.staffId] = { name: v.name, days: Array(nd).fill(0), shifts: 0 });
+    if (v.inTs >= m0) p.shifts++;
+    for (let i = 0; i < nd; i++) p.days[i] += overlapH(v, m0 + i * 864e5, m0 + (i + 1) * 864e5);
+  });
+  const list = Object.values(per).sort((a, b) => a.name.localeCompare(b.name));
+  month = { ym, nd, list };
+  $('monBody').innerHTML = list.map(p => { const tot = p.days.reduce((a, b) => a + b, 0); return `<tr><td>${p.name}</td><td>${kh(p.days.filter(h => h > 0).length)}</td><td>${kh(p.shifts)}</td><td><b>${kh(fh(tot))}</b></td></tr>`; }).join('') || '<tr><td colspan="4" class="muted">គ្មានទិន្នន័យ</td></tr>';
+}
+function exportMonth() {
+  if (!month) return;
+  const head = ['ឈ្មោះ', ...Array.from({ length: month.nd }, (_, i) => String(i + 1)), 'ចំនួនថ្ងៃ', 'ម៉ោងសរុប'];
+  csvDownload([head, ...month.list.map(p => [p.name, ...p.days.map(h => h ? fh(h) : ''), p.days.filter(h => h > 0).length, fh(p.days.reduce((a, b) => a + b, 0))])], `vattmean_${month.ym}.csv`);
 }
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden && $('admin').style.display !== 'block') init(); });

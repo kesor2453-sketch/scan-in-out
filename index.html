@@ -216,6 +216,7 @@ const firebaseConfig = {
 const DEF = { minGapMin: 5, maxShiftH: 168, restH: 4, allowOutOffsite: true };   // វេនបើកលើស ៧ ថ្ងៃ = ភ្លេចស្កេនចេញ
 const KH_NUM = '០១២៣៤៥៦៧៨៩';
 const kh = s => String(s).replace(/\d/g, d => KH_NUM[d]);
+const en = s => String(s || '').replace(/[០-៩]/g, d => KH_NUM.indexOf(d)).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).trim();
 const DAYS = ['អាទិត្យ','ច័ន្ទ','អង្គារ','ពុធ','ព្រហស្បតិ៍','សុក្រ','សៅរ៍'];
 const MONTHS = ['មករា','កុម្ភៈ','មីនា','មេសា','ឧសភា','មិថុនា','កក្កដា','សីហា','កញ្ញា','តុលា','វិច្ឆិកា','ធ្នូ'];
 const $ = id => document.getElementById(id);
@@ -305,7 +306,7 @@ async function init() {
     const [ip, setSnap] = await Promise.all([getIp(), SET().get(), loadStaff()]);
     myIp = ip;
     if (!setSnap.exists) await SET().set({ ...DEF, allowedIps: [], adminPinHash: await sha('1234') });   // លើកដំបូង
-    S = { ...DEF, ...(setSnap.data() || {}) };
+    S = { ...DEF, ...(setSnap.data() || {}), maxShiftH: DEF.maxShiftH, restH: DEF.restH, minGapMin: DEF.minGapMin };
     const ips = ipList();
     ipOk = !!myIp && ips.includes(myIp);
     if (!ips.length) setNet('bad', 'មិនទាន់ចុះឈ្មោះ WiFi កន្លែងធ្វើការ', 'អ្នកគ្រប់គ្រងត្រូវចុច ⚙️ ដើម្បីអនុញ្ញាត WiFi');
@@ -366,7 +367,7 @@ function renderToday() {
 async function punch(mode, src) {
   if (busy) return;
   const quiet = src === 'auto';
-  const id = $('staff').value, pin = $('pin').value.trim();
+  const id = $('staff').value, pin = en($('pin').value);
   if (!id || !pin) return quiet ? null : toast('⚠️', 'ខ្វះព័ត៌មាន', 'សូមជ្រើសឈ្មោះ និងបញ្ចូល PIN');
   if (!src && cur.open && !confirm(`បញ្ជាក់៖ បញ្ចប់វេន និងស្កេនចេញឥឡូវនេះ?\n(ចូល ${sd(cur.open.inTs)})`)) return;
   busy = true; const btn = $('punchBtn'); btn.textContent = '⏳ កំពុងកត់ត្រា…'; btn.disabled = true;
@@ -454,8 +455,8 @@ function closeAdmin() { $('admin').style.display = 'none'; init(); }
 async function adminLogin() {
   if (!db) return toast('❌', 'មិនទាន់ភ្ជាប់ Firebase', '');
   const s = (await SET().get()).data() || {};
-  if (s.adminPinHash !== await sha($('adminPin').value.trim())) return toast('❌', 'មិនអាចចូល', 'PIN អ្នកគ្រប់គ្រងមិនត្រឹមត្រូវ');
-  adminOk = true; S = { ...DEF, ...s };
+  if (s.adminPinHash !== await sha(en($('adminPin').value))) return toast('❌', 'មិនអាចចូល', 'PIN អ្នកគ្រប់គ្រងមិនត្រឹមត្រូវ');
+  adminOk = true; S = { ...DEF, ...s, maxShiftH: DEF.maxShiftH, restH: DEF.restH, minGapMin: DEF.minGapMin };
   $('adminLogin').style.display = 'none'; $('adminBody').style.display = '';
   $('setOff').value = S.allowOutOffsite === false ? '0' : '1';
   loadReport(); loadMonth();
@@ -468,7 +469,7 @@ async function loadReport() {
     db.collection('shifts').where('inTs', '>=', d0 - Number(S.maxShiftH || 72) * 36e5 - 864e5).where('inTs', '<', d1).get(),
     loadStaff(), SET().get()
   ]);
-  S = { ...DEF, ...(setSnap.data() || {}) };
+  S = { ...DEF, ...(setSnap.data() || {}), maxShiftH: DEF.maxShiftH, restH: DEF.restH, minGapMin: DEF.minGapMin };
   const rows = [];
   shSnap.forEach(c => { const v = { key: c.id, ...c.data() }; const end = v.outTs || (v.forgot ? v.inTs : now()); if (v.inTs < d1 && end >= d0) rows.push(v); });
   rows.sort((a, b) => a.inTs - b.inTs);
@@ -486,7 +487,7 @@ async function loadReport() {
   $('curIp').textContent = myIp || '?';
   const ips = ipList();
   $('ipList').innerHTML = ips.length ? ips.map(ip => `<span class="chip">📶 ${ip} ${ip === myIp ? '(ឧបករណ៍នេះ)' : ''}<button onclick="removeIp('${ip}')">✕</button></span>`).join('') : '<span class="muted">មិនទាន់មាន WiFi ដែលអនុញ្ញាត</span>';
-  $('staffList').innerHTML = Object.entries(staff).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, v]) =>
+  $('staffList').innerHTML = (Object.keys(staff).length ? '' : '<span class="muted">មិនទាន់មានបុគ្គលិក</span>') + Object.entries(staff).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, v]) =>
     `<span class="chip" style="${v.active === false ? 'opacity:.5' : ''}">👤 ${v.name}<button title="${v.active === false ? 'បើកវិញ' : 'បិទ'}" onclick="toggleStaff('${id}')">${v.active === false ? '↺' : '✕'}</button></span>`).join('');
 }
 
@@ -501,8 +502,8 @@ async function addIp() {
 async function removeIp(ip) { if (!confirm('លុប IP ' + ip + '?')) return; await SET().update({ allowedIps: firebase.firestore.FieldValue.arrayRemove(ip) }); loadReport(); }
 
 async function addStaff() {
-  const name = $('newName').value.trim(), pin = $('newPin').value.trim();
-  if (!name || !/^\d{4,6}$/.test(pin)) return toast('⚠️', 'ខ្វះព័ត៌មាន', 'សូមបញ្ចូលឈ្មោះ និង PIN ៤-៦ ខ្ទង់');
+  const name = $('newName').value.trim(), pin = en($('newPin').value);
+  if (!name || !/^\d{4,6}$/.test(pin)) return toast('⚠️', 'ខ្វះព័ត៌មាន', 'សូមបញ្ចូលឈ្មោះ និង PIN ជាលេខ ៤-៦ ខ្ទង់');
   await db.collection('staff').add({ name, pinHash: await sha(pin), active: true });
   $('newName').value = ''; $('newPin').value = '';
   toast('✅', 'រួចរាល់', 'បានបន្ថែម ' + name); loadReport();
@@ -519,7 +520,7 @@ async function forceOut(key, id) {
 }
 async function saveSettings() {
   const u = { allowOutOffsite: $('setOff').value === '1' };
-  const np = $('setAdmin').value.trim();
+  const np = en($('setAdmin').value);
   if (np) { if (!/^\d{4,6}$/.test(np)) return toast('⚠️', 'PIN មិនត្រឹមត្រូវ', 'PIN Admin ត្រូវ ៤-៦ ខ្ទង់'); u.adminPinHash = await sha(np); }
   await SET().update(u); $('setAdmin').value = '';
   toast('✅', 'បានរក្សាទុក', ''); loadReport();
@@ -562,6 +563,8 @@ function exportMonth() {
   csvDownload([head, ...month.list.map(p => [p.name, ...p.days.map(h => h ? fh(h) : ''), p.days.filter(h => h > 0).length, fh(p.days.reduce((a, b) => a + b, 0))])], `vattmean_${month.ym}.csv`);
 }
 
+document.querySelectorAll('input[inputmode=numeric]').forEach(i => i.addEventListener('input', () => { const v = en(i.value); if (v !== i.value) i.value = v; }));
+window.addEventListener('unhandledrejection', e => toast('❌', 'មានបញ្ហា', String((e.reason && e.reason.message) || e.reason)));
 document.addEventListener('visibilitychange', () => { if (!document.hidden && $('admin').style.display !== 'block') init(); });
 init();
 </script>

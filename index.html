@@ -90,10 +90,10 @@
   </div>
 
   <div class="card" id="todayCard" style="display:none">
-    <h3>📅 វត្តមានថ្ងៃនេះ</h3>
+    <h3 id="cardTitle">📋 វេន</h3>
     <div class="today">
-      <div><span>ម៉ោងចូល</span><b id="tIn">--:--</b></div>
-      <div><span>ម៉ោងចេញ</span><b id="tOut">--:--</b></div>
+      <div><span>ចូល</span><b id="tIn">--:--</b></div>
+      <div><span>ចេញ</span><b id="tOut">--:--</b></div>
     </div>
     <div class="stt" id="tStatus"></div>
   </div>
@@ -151,9 +151,9 @@
           <button class="btn gray" onclick="exportCsv()">⬇️ ទាញយក CSV</button>
         </div>
         <div class="stats">
-          <div><b id="sIn">0</b><span class="muted">មកធ្វើការ</span></div>
+          <div><b id="sIn">0</b><span class="muted">កំពុងក្នុងវេន</span></div>
           <div><b id="sLate" style="color:var(--red)">0</b><span class="muted">យឺត</span></div>
-          <div><b id="sAbs" style="color:var(--orange)">0</b><span class="muted">អវត្តមាន</span></div>
+          <div><b id="sAbs" style="color:var(--orange)">0</b><span class="muted">មិនមានវេន</span></div>
         </div>
         <div class="scroll"><table><thead><tr><th>ឈ្មោះ</th><th>ចូល</th><th>ចេញ</th><th>ម៉ោង</th><th>ស្ថានភាព</th></tr></thead><tbody id="repBody"></tbody></table></div>
         <p class="muted" style="margin-top:10px" id="absList"></p>
@@ -199,7 +199,7 @@ const MONTHS = ['មករា','កុម្ភៈ','មីនា','មេសា
 const $ = id => document.getElementById(id);
 const ls = { get:k=>{try{return localStorage.getItem(k)}catch(e){return null}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}, del:k=>{try{localStorage.removeItem(k)}catch(e){}} };
 
-let myIp = '', ipOk = false, today = null, report = null, busy = false;
+let myIp = '', ipOk = false, cur = { open: null, last: null }, report = null, busy = false;
 
 $('autoIn').checked = ls.get('att_auto') !== '0';   // លំនាំដើម៖ បើក
 
@@ -254,50 +254,63 @@ async function init() {
     if (saved && d.staff.some(s => s.id === saved)) {
       sel.value = saved; $('pin').value = ls.get('att_pin') || '';
       await onStaff();
-      // ⚡ ស្កេនចូលអូតូ៖ បើបានចងចាំឈ្មោះ+PIN, WiFi ត្រឹមត្រូវ, ហើយថ្ងៃនេះមិនទាន់ស្កេនចូល
-      if ($('autoIn').checked && ipOk && $('pin').value && !today && !busy) punch(true);
+      // ⚡ ស្កេនចូលអូតូ៖ ចងចាំឈ្មោះ+PIN, WiFi ត្រឹមត្រូវ, មិនមានវេនកំពុងបើក (Server ការពារពេលទើបចេញវេន)
+      if ($('autoIn').checked && ipOk && $('pin').value && !cur.open && !busy) punch(true);
     }
   } catch (e) { setNet('bad', 'មិនអាចភ្ជាប់ម៉ាស៊ីនមេ', String(e.message || e)); }
 }
 
 async function onStaff() {
   const id = $('staff').value;
-  today = null; renderToday();
+  cur = { open: null, last: null }; renderToday();
   if (!id) return;
-  try { const d = await api({ action: 'status', staffId: id }); today = d.today; } catch (e) {}
+  try { const d = await api({ action: 'status', staffId: id }); if (d.ok) cur = d; } catch (e) {}
   renderToday();
 }
+
+// '2026-11-30 07:05:00' → '៣០/១១ ០៧:០៥'
+const sd = x => x && x.length >= 16 ? kh(x.slice(8, 10) + '/' + x.slice(5, 7) + ' ' + x.slice(11, 16)) : (x === '-' ? 'ភ្លេចស្កេន' : '--:--');
+function workedH(inS) { const d = new Date(inS.replace(' ', 'T') + '+07:00'); return ((Date.now() - d) / 36e5).toFixed(1); }
 
 function renderToday() {
   const btn = $('punchBtn'), id = $('staff').value;
   $('todayCard').style.display = id ? '' : 'none';
   $('autoCard').style.display = id ? '' : 'none';
-  $('tIn').textContent = today && today.in ? kh(today.in.slice(0, 5)) : '--:--';
-  $('tOut').textContent = today && today.out ? kh(today.out.slice(0, 5)) : '--:--';
-  $('tStatus').textContent = today ? today.status + (today.hours ? ` · ធ្វើការ ${kh(today.hours)} ម៉ោង` : '') : 'មិនទាន់ស្កេនថ្ងៃនេះ';
-  if (today && today.out) { btn.textContent = '✔️ ថ្ងៃនេះរួចរាល់'; btn.className = 'big'; btn.disabled = true; }
-  else if (today && today.in) { btn.textContent = '👋 ស្កេនចេញ'; btn.className = 'big out'; btn.disabled = !id || !ipOk; }
-  else { btn.textContent = '✋ ស្កេនចូល'; btn.className = 'big'; btn.disabled = !id || !ipOk; }
+  const o = cur.open, l = cur.last;
+  if (o) {
+    $('cardTitle').textContent = '🟢 កំពុងក្នុងវេន';
+    $('tIn').textContent = sd(o.in); $('tOut').textContent = '--:--';
+    $('tStatus').textContent = `${o.status} · បានធ្វើការ ${kh(workedH(o.in))} ម៉ោង`;
+    btn.textContent = '👋 ស្កេនចេញ (បញ្ចប់វេន)'; btn.className = 'big out'; btn.disabled = !id || !ipOk;
+  } else {
+    $('cardTitle').textContent = l ? '📋 វេនចុងក្រោយ' : '📋 វេន';
+    $('tIn').textContent = l ? sd(l.in) : '--:--'; $('tOut').textContent = l ? sd(l.out) : '--:--';
+    $('tStatus').textContent = l ? l.status + (l.hours ? ` · ${kh(l.hours)} ម៉ោង` : '') : 'មិនទាន់មានវេន';
+    btn.textContent = '✋ ស្កេនចូល (ចាប់ផ្តើមវេន)'; btn.className = 'big'; btn.disabled = !id || !ipOk;
+  }
 }
 
 async function punch(auto) {
   if (busy) return;
+  auto = auto === true;
   const id = $('staff').value, pin = $('pin').value.trim();
-  if (!id || !pin) return toast('⚠️', 'ខ្វះព័ត៌មាន', 'សូមជ្រើសឈ្មោះ និងបញ្ចូល PIN');
-  if (auto === true && today) return;            // អូតូ = ស្កេនចូលតែប៉ុណ្ណោះ
-  if (auto !== true && today && today.in && !confirm('បញ្ជាក់៖ ស្កេនចេញឥឡូវនេះ?')) return;
-  busy = true; const btn = $('punchBtn'); const old = btn.textContent; btn.textContent = '⏳ កំពុងកត់ត្រា…'; btn.disabled = true;
+  if (!id || !pin) return auto ? null : toast('⚠️', 'ខ្វះព័ត៌មាន', 'សូមជ្រើសឈ្មោះ និងបញ្ចូល PIN');
+  if (auto && cur.open) return;                          // អូតូ = ស្កេនចូលតែប៉ុណ្ណោះ
+  if (!auto && cur.open && !confirm(`បញ្ជាក់៖ បញ្ចប់វេន និងស្កេនចេញឥឡូវនេះ?\n(ចូល ${sd(cur.open.in)})`)) return;
+  busy = true; const btn = $('punchBtn'); btn.textContent = '⏳ កំពុងកត់ត្រា…'; btn.disabled = true;
   try {
     myIp = await getIp();
-    const d = await api({ action: 'punch', staffId: id, pin, ip: myIp, device });
+    const body = { action: 'punch', staffId: id, pin, ip: myIp, device };
+    if (auto) body.mode = 'in';
+    const d = await api(body);
     if (d.ok) {
       if ($('remember').checked) { ls.set('att_staff', id); ls.set('att_pin', pin); } else { ls.del('att_staff'); ls.del('att_pin'); }
-      if (navigator.vibrate) navigator.vibrate(120);
-      if (d.type === 'in') toast('✅', auto === true ? '⚡ ស្កេនចូលអូតូជោគជ័យ' : 'ស្កេនចូលជោគជ័យ', `${d.name}\nម៉ោង ${kh(d.time)}\n${d.status}`);
-      else toast('👋', 'ស្កេនចេញជោគជ័យ', `${d.name}\nម៉ោង ${kh(d.time)}\nធ្វើការ ${kh(d.hours)} ម៉ោង\n${d.status}`);
-    } else toast('❌', 'មិនបានកត់ត្រា', d.msg);
-  } catch (e) { toast('❌', 'បញ្ហាបណ្តាញ', String(e.message || e)); }
-  busy = false; btn.textContent = old; await onStaff();
+      if (d.type === 'in') { if (navigator.vibrate) navigator.vibrate(120); toast('✅', auto ? '⚡ ស្កេនចូលអូតូជោគជ័យ' : 'ស្កេនចូលជោគជ័យ', `${d.name}\nចូល ${sd(d.time)}\n${d.status}`); }
+      else if (d.type === 'out') { if (navigator.vibrate) navigator.vibrate(120); toast('👋', 'ស្កេនចេញជោគជ័យ', `${d.name}\nចូល ${sd(d.in)} → ចេញ ${sd(d.time)}\nធ្វើការ ${kh(d.hours)} ម៉ោង\n${d.status}`); }
+      // 'rest' / 'already' : ស្ងាត់
+    } else if (!auto) toast('❌', 'មិនបានកត់ត្រា', d.msg);
+  } catch (e) { if (!auto) toast('❌', 'បញ្ហាបណ្តាញ', String(e.message || e)); }
+  busy = false; await onStaff();
 }
 
 async function copyLink(mode) {
@@ -329,11 +342,11 @@ async function loadReport() {
     if (!d.ok) return toast('❌', 'មិនអាចចូល', d.msg);
     report = d;
     $('adminLogin').style.display = 'none'; $('adminBody').style.display = '';
-    $('sIn').textContent = kh(d.rows.length);
-    $('sLate').textContent = kh(d.rows.filter(r => r.status.includes('យឺត')).length);
-    $('sAbs').textContent = kh(d.absent.length);
-    $('repBody').innerHTML = d.rows.map(r => `<tr><td>${r.name}</td><td>${r.in.slice(0,5)}</td><td>${r.out ? r.out.slice(0,5) : '-'}</td><td>${r.hours || '-'}</td><td><span class="tag ${r.status.includes('យឺត') || r.status.includes('មុន') ? 'late' : ''}">${r.status}</span></td></tr>`).join('') || '<tr><td colspan="5" class="muted">គ្មានទិន្នន័យ</td></tr>';
-    $('absList').textContent = d.absent.length ? '🚫 អវត្តមាន៖ ' + d.absent.join(', ') : '';
+    $('sIn').textContent = kh(d.rows.filter(r => !r.out).length);
+    $('sLate').textContent = kh(d.rows.filter(r => r.date === d.date && r.status.includes('យឺត')).length);
+    $('sAbs').textContent = kh(d.noShift.length);
+    $('repBody').innerHTML = d.rows.map(r => `<tr><td>${r.name}</td><td>${sd(r.in)}</td><td>${r.out ? sd(r.out) : '🟢 កំពុងក្នុងវេន'}</td><td>${r.hours || (r.out ? '-' : workedH(r.in))}</td><td><span class="tag ${/យឺត|មុន|ភ្លេច/.test(r.status) ? 'late' : ''}">${r.status}</span></td></tr>`).join('') || '<tr><td colspan="5" class="muted">គ្មានទិន្នន័យ</td></tr>';
+    $('absList').textContent = d.noShift.length ? '⚪ មិនមានវេន / មិនបានស្កេន៖ ' + d.noShift.join(', ') : '';
     $('curIp').textContent = d.currentIp || '?';
     $('ipList').innerHTML = d.ips.length ? d.ips.map(ip => `<span class="chip">📶 ${ip} ${ip === d.currentIp ? '(ឧបករណ៍នេះ)' : ''}<button onclick="removeIp('${ip}')">✕</button></span>`).join('') : '<span class="muted">មិនទាន់មាន WiFi ដែលអនុញ្ញាត</span>';
   } catch (e) { toast('❌', 'បញ្ហាបណ្តាញ', String(e.message || e)); }
@@ -357,7 +370,7 @@ async function addStaff() {
 }
 function exportCsv() {
   if (!report) return;
-  const rows = [['កាលបរិច្ឆេទ','ID','ឈ្មោះ','ម៉ោងចូល','ម៉ោងចេញ','ម៉ោងធ្វើការ','ស្ថានភាព'], ...report.rows.map(r => [r.date, r.id, r.name, r.in, r.out, r.hours, r.status]), ...report.absent.map(n => [report.date, '', n, '', '', '', 'អវត្តមាន'])];
+  const rows = [['ID','ឈ្មោះ','ចូល','ចេញ','ម៉ោងធ្វើការ','ស្ថានភាព'], ...report.rows.map(r => [r.id, r.name, r.in, r.out || 'កំពុងក្នុងវេន', r.hours, r.status]), ...report.noShift.map(n => ['', n, '', '', '', 'មិនមានវេន'])];
   const csv = '﻿' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `vattmean_${report.date}.csv`; a.click();
 }

@@ -125,6 +125,20 @@
   <p class="muted" style="text-align:center" id="hours"></p>
 </main>
 
+<div id="editBox" style="position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;z-index:45;padding:20px">
+  <div class="card" style="max-width:380px;width:100%;margin:0">
+    <h3 id="eTitle">✏️ កែវេន</h3>
+    <label>ចូល (ថ្ងៃ-ម៉ោង)</label><input id="eIn" type="datetime-local">
+    <label>ចេញ (ថ្ងៃ-ម៉ោង)</label><input id="eOut" type="datetime-local">
+    <div class="row"><input type="checkbox" id="eOpen" onchange="$('eOut').disabled = this.checked"><span>មិនទាន់ចេញ (កំពុងធ្វើការ)</span></div>
+    <p class="muted" id="eHours" style="margin-top:8px"></p>
+    <div class="grid2" style="margin-top:14px">
+      <button class="btn gray" onclick="$('editBox').style.display='none'">បោះបង់</button>
+      <button class="btn" onclick="saveEdit()">💾 រក្សាទុក</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast"><div class="box"><div class="ic" id="tIc"></div><h2 id="tTitle"></h2><p id="tMsg"></p><button onclick="closeToast()">យល់ព្រម</button></div></div>
 
 <div id="admin">
@@ -254,7 +268,7 @@ setInterval(tick, 1000); tick();
 const endOf = v => v.outTs || (v.forgot ? v.inTs : now());
 const overlapH = (v, a, b) => Math.max(0, Math.min(endOf(v), b) - Math.max(v.inTs, a)) / 36e5;
 const fh = h => (Math.round(h * 100) / 100).toFixed(2);
-const noteOf = v => [v.offsite ? 'ចេញពេលដាច់ WiFi' : '', v.forgot ? '⚠️ ភ្លេចស្កេនចេញ' : ''].filter(Boolean).join(' · ');
+const noteOf = v => [v.offsite ? 'ចេញពេលដាច់ WiFi' : '', v.forgot ? '⚠️ ភ្លេចស្កេនចេញ' : '', v.edited ? '✏️ កែដោយ Admin' : ''].filter(Boolean).join(' · ');
 
 async function sha(t) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('scan-in-out:' + t));
@@ -334,7 +348,7 @@ async function init() {
   } catch (e) { setNet('bad', 'មិនអាចភ្ជាប់ Firebase', String(e.message || e)); }
 }
 
-async function shiftOf(key) { if (!key) return null; const s = await db.collection('shifts').doc(key).get(); return s.exists ? { key, ...s.data() } : null; }
+async function shiftOf(key) { if (!key) return null; const s = await db.collection('shifts').doc(key).get(); return s.exists && !s.data().deleted ? { key, ...s.data() } : null; }
 async function stateOf(id) { const s = await STATE(id).get(); return s.exists ? s.data() : {}; }
 
 async function onStaff() {
@@ -475,7 +489,7 @@ async function loadReport() {
   ]);
   S = { ...DEF, ...(setSnap.data() || {}), maxShiftH: DEF.maxShiftH, restH: DEF.restH, minGapMin: DEF.minGapMin };
   const rows = [];
-  shSnap.forEach(c => { const v = { key: c.id, ...c.data() }; const end = v.outTs || (v.forgot ? v.inTs : now()); if (v.inTs < d1 && end >= d0) rows.push(v); });
+  shSnap.forEach(c => { const v = { key: c.id, ...c.data() }; if (v.deleted) return; const end = v.outTs || (v.forgot ? v.inTs : now()); if (v.inTs < d1 && end >= d0) rows.push(v); });
   rows.sort((a, b) => a.inTs - b.inTs);
   const seen = rows.map(r => r.staffId);
   const noShift = Object.entries(staff).filter(([id, v]) => v.active !== false && !seen.includes(id)).map(([, v]) => v.name);
@@ -485,7 +499,7 @@ async function loadReport() {
   $('sAbs').textContent = kh(noShift.length);
   const cin = r => r.inTs >= d0 ? kh(hm(r.inTs)) : `<span class="muted">↩ ${sd(r.inTs)}</span>`;
   const cout = r => r.forgot ? '⚠️' : !r.outTs ? (now() < d1 ? '🟢 កំពុងធ្វើ' : `<span class="muted">↪ បន្ត</span>`) : r.outTs < d1 ? kh(hm(r.outTs)) : `<span class="muted">↪ ${sd(r.outTs)}</span>`;
-  $('repBody').innerHTML = rows.map(r => `<tr><td>${r.name}${noteOf(r) ? `<br><span class="tag late">${noteOf(r)}</span>` : ''}</td><td>${cin(r)}</td><td>${cout(r)}</td><td><b>${kh(fh(overlapH(r, d0, d1)))}</b></td><td>${r.hours ? kh(r.hours) : r.forgot ? '-' : kh(fh((now() - r.inTs) / 36e5)) + '…'}</td><td>${!r.outTs && !r.forgot ? `<button class="btn gray" style="padding:4px 8px" onclick="forceOut('${r.key}','${r.staffId}')">បិទវេន</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">គ្មានទិន្នន័យ</td></tr>';
+  $('repBody').innerHTML = rows.map(r => `<tr><td>${r.name}${noteOf(r) ? `<br><span class="tag late">${noteOf(r)}</span>` : ''}</td><td>${cin(r)}</td><td>${cout(r)}</td><td><b>${kh(fh(overlapH(r, d0, d1)))}</b></td><td>${r.hours ? kh(r.hours) : r.forgot ? '-' : kh(fh((now() - r.inTs) / 36e5)) + '…'}</td><td style="white-space:nowrap"><button class="btn gray" style="padding:4px 8px" title="កែ" onclick="editShift('${r.key}')">✏️</button> <button class="btn gray" style="padding:4px 8px" title="លុប" onclick="delShift('${r.key}')">🗑️</button>${!r.outTs && !r.forgot ? ` <button class="btn gray" style="padding:4px 8px" onclick="forceOut('${r.key}','${r.staffId}')">បិទវេន</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">គ្មានទិន្នន័យ</td></tr>';
   $('absList').textContent = noShift.length ? '⚪ មិនបានមកថ្ងៃនេះ៖ ' + noShift.join(', ') : '';
   myIp = await getIp();
   $('curIp').textContent = myIp || '?';
@@ -516,6 +530,51 @@ async function toggleStaff(id) {
   const v = staff[id]; if (!confirm((v.active === false ? 'បើកវិញ ' : 'បិទ ') + v.name + '?')) return;
   await db.collection('staff').doc(id).update({ active: v.active === false }); loadReport();
 }
+/* ===== Admin កែ / លុបវេន ===== */
+const toLocal = ts => ts ? ymd(ts) + 'T' + hm(ts) : '';
+const fromLocal = v => v ? new Date(v + ':00+07:00').getTime() : null;
+let editing = null;
+function editShift(key) {
+  const r = report.rows.find(x => x.key === key); if (!r) return;
+  editing = r;
+  $('eTitle').textContent = '✏️ កែវេន · ' + r.name;
+  $('eIn').value = toLocal(r.inTs);
+  $('eOut').value = toLocal(r.outTs);
+  $('eOpen').checked = !r.outTs && !r.forgot; $('eOut').disabled = $('eOpen').checked;
+  $('eHours').textContent = r.hours ? 'ម៉ោងសរុបបច្ចុប្បន្ន៖ ' + kh(r.hours) : '';
+  $('editBox').style.display = 'flex';
+}
+async function saveEdit() {
+  const r = editing, FV = firebase.firestore.FieldValue;
+  const inTs = fromLocal($('eIn').value), open = $('eOpen').checked, outTs = open ? null : fromLocal($('eOut').value);
+  if (!inTs) return toast('⚠️', 'ខ្វះព័ត៌មាន', 'សូមបញ្ចូលថ្ងៃ-ម៉ោងចូល');
+  if (!open && !outTs) return toast('⚠️', 'ខ្វះព័ត៌មាន', 'សូមបញ្ចូលថ្ងៃ-ម៉ោងចេញ ឬធីក «មិនទាន់ចេញ»');
+  if (!open && outTs <= inTs) return toast('⚠️', 'មិនត្រឹមត្រូវ', 'ម៉ោងចេញត្រូវក្រោយម៉ោងចូល');
+  if (inTs > now() || (outTs && outTs > now())) return toast('⚠️', 'មិនត្រឹមត្រូវ', 'មិនអាចដាក់ពេលអនាគតបានទេ');
+  const st = await stateOf(r.staffId);
+  if (open && st.open && st.open !== r.key) return toast('⚠️', 'មិនអាចធ្វើបាន', r.name + ' មានវេនផ្សេងកំពុងបើករួចហើយ');
+  const b = db.batch();
+  b.update(db.collection('shifts').doc(r.key), {
+    inTs, inDate: ymd(inTs), edited: true, editedAt: now(), forgot: false,
+    outTs: open ? FV.delete() : outTs, hours: open ? FV.delete() : fh((outTs - inTs) / 36e5)
+  });
+  if (open) b.set(STATE(r.staffId), { open: r.key }, { merge: true });
+  else if (st.open === r.key) b.set(STATE(r.staffId), { open: null }, { merge: true });
+  await b.commit();
+  $('editBox').style.display = 'none';
+  toast('✅', 'បានកែ', r.name + (open ? '\nចូល ' + sdl(inTs) + ' · កំពុងធ្វើការ' : '\n' + sdl(inTs) + ' → ' + sdl(outTs) + '\nសរុប ' + fh((outTs - inTs) / 36e5) + ' ម៉ោង'));
+  loadReport(); loadMonth();
+}
+async function delShift(key) {
+  const r = report.rows.find(x => x.key === key); if (!r) return;
+  if (!confirm(`លុបវេននេះ?\n${r.name}\nចូល ${sdl(r.inTs)}` + (r.outTs ? ` → ចេញ ${sdl(r.outTs)}` : ''))) return;
+  const st = await stateOf(r.staffId), b = db.batch();
+  b.update(db.collection('shifts').doc(key), { deleted: true, deletedAt: now() });
+  if (st.open === key) b.set(STATE(r.staffId), { open: null }, { merge: true });
+  await b.commit();
+  toast('🗑️', 'បានលុប', r.name); loadReport(); loadMonth();
+}
+
 async function forceOut(key, id) {
   if (!confirm('បិទវេននេះជា «ភ្លេចស្កេនចេញ»?')) return;
   await db.collection('shifts').doc(key).update({ forgot: true });
@@ -552,7 +611,7 @@ async function loadMonth() {
   const per = {};
   Object.entries(staff).forEach(([id, v]) => { if (v.active !== false) per[id] = { name: v.name, days: Array(nd).fill(0), shifts: 0 }; });
   q.forEach(c => {
-    const v = c.data(); if (endOf(v) < m0) return;
+    const v = c.data(); if (v.deleted || endOf(v) < m0) return;
     const p = per[v.staffId] || (per[v.staffId] = { name: v.name, days: Array(nd).fill(0), shifts: 0 });
     if (v.inTs >= m0) p.shifts++;
     for (let i = 0; i < nd; i++) p.days[i] += overlapH(v, m0 + i * 864e5, m0 + (i + 1) * 864e5);

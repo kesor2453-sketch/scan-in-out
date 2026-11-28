@@ -277,7 +277,11 @@ const ipList = () => S.allowedIps || [];
 /* ---------- Firestore ---------- */
 const SET = () => db.collection('settings').doc('main');
 const STATE = id => db.collection('state').doc(id);
-async function loadStaff() { const q = await db.collection('staff').get(); staff = {}; q.forEach(d => staff[d.id] = d.data()); }
+async function loadStaff() {   // ទទួលទាំងបុគ្គលិកដែលបន្ថែមពី Firebase Console (field: name, pin)
+  const q = await db.collection('staff').get(); staff = {};
+  q.forEach(d => { const v = d.data(); staff[d.id] = { ...v, name: String(v.name || v['ឈ្មោះ'] || v.Name || d.id) }; });
+}
+async function pinOk(st, pin) { return st.pinHash ? st.pinHash === await sha(pin) : en(st.pin ?? st.PIN ?? st['លេខសម្ងាត់']) === pin; }
 async function syncClock() {      // ម៉ោង Server
   try {
     const ref = db.collection('clock').doc(device), t0 = Date.now();
@@ -373,7 +377,7 @@ async function punch(mode, src) {
   busy = true; const btn = $('punchBtn'); btn.textContent = '⏳ កំពុងកត់ត្រា…'; btn.disabled = true;
   try {
     const st = staff[id];
-    if (!st || st.active === false || st.pinHash !== await sha(pin)) throw new Error('❌ ឈ្មោះ ឬ PIN មិនត្រឹមត្រូវ');
+    if (!st || st.active === false || !(await pinOk(st, pin))) throw new Error('❌ ឈ្មោះ ឬ PIN មិនត្រឹមត្រូវ');
     myIp = await getIp(); ipOk = !!myIp && ipList().includes(myIp);
     const r = await doPunch(id, st, mode, src);
     if ($('remember').checked) { ls.set('att_staff', id); ls.set('att_pin', pin); } else { ls.del('att_staff'); ls.del('att_pin'); }

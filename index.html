@@ -3,7 +3,6 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1e40af">
 <title>វត្តមាន ស្កេនចេញ-ចូល</title>
 <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600;700&display=swap" rel="stylesheet">
@@ -86,7 +85,7 @@
     <input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="••••">
     <div class="row"><input type="checkbox" id="remember" checked><span>ចងចាំលើទូរសព្ទនេះ</span></div>
     <div class="row"><input type="checkbox" id="autoIn" onchange="ls.set('att_auto', this.checked ? '1' : '0')"><span>⚡ ស្កេនចូលអូតូ ពេលបើកទំព័រ (ពេលភ្ជាប់ WiFi កន្លែងធ្វើការ)</span></div>
-    <button class="big" id="punchBtn" onclick="punch()" disabled>✋ ស្កេនចូល</button>
+    <button class="big" id="punchBtn" onclick="punch('')" disabled>✋ ស្កេនចូល</button>
   </div>
 
   <div class="card" id="todayCard" style="display:none">
@@ -97,51 +96,44 @@
     </div>
     <div class="stt" id="tStatus"></div>
   </div>
+
   <div class="card" id="autoCard" style="display:none">
     <h3>📲 ស្កេនអូតូពេលភ្ជាប់ / ដាច់ WiFi (iPhone)</h3>
-    <p class="muted">រៀបចំម្តងគត់។ ពេលភ្ជាប់ WiFi កន្លែងធ្វើការ ទូរសព្ទនឹងស្កេនចូលដោយខ្លួនឯង។ ពេលដាច់ WiFi វានឹងលោតសួរថា «ស្កេនចេញ?»។</p>
+    <p class="muted">រៀបចំម្តងគត់ក្នុងកម្មវិធី <b>Shortcuts</b>។ ត្រូវស្កេនដោយដៃម្តងសិន (ឲ្យទូរសព្ទចងចាំឈ្មោះ + PIN) ហើយប្រើ <b>Safari</b>។</p>
     <div class="grid2" style="margin:12px 0">
       <button class="btn" onclick="copyLink('in')">📋 ចម្លងលីង «ចូល»</button>
       <button class="btn" style="background:var(--orange)" onclick="copyLink('out')">📋 ចម្លងលីង «ចេញ»</button>
     </div>
-    <p class="muted">⚠️ លីងនេះមាន PIN របស់អ្នក — កុំផ្ញើឲ្យអ្នកដទៃ។</p>
-    <details style="margin-top:10px;font-size:14px;line-height:1.75">
-      <summary style="font-weight:600;cursor:pointer">📖 ជំហានរៀបចំក្នុង Shortcuts</summary>
+    <details style="font-size:14px;line-height:1.75">
+      <summary style="font-weight:600;cursor:pointer">📖 ជំហានរៀបចំ</summary>
       <p style="margin-top:8px"><b>A. ស្កេនចូល ពេលភ្ជាប់ WiFi</b></p>
       <ol style="padding-left:20px">
-        <li>បើក <b>Shortcuts</b> → <b>Automation</b> → <b>+</b> → <b>Wi-Fi</b></li>
-        <li>ជ្រើស WiFi កន្លែងធ្វើការ → ធីក <b>Is Joined</b> → ជ្រើស <b>Run Immediately</b> → Next → <b>New Blank Automation</b></li>
-        <li>បន្ថែម <b>Wait</b> = 5 seconds (ចាំអ៊ីនធឺណិតភ្ជាប់)</li>
-        <li>បន្ថែម <b>Get Current IP Address</b> → Address: <b>External</b>, Type: <b>IPv4</b></li>
-        <li>បន្ថែម <b>Text</b> → បិទភ្ជាប់លីង «ចូល» → ចុចចុងលីង (ក្រោយ <code>ip=</code>) ហើយជ្រើស variable <b>Current IP Address</b></li>
-        <li>បន្ថែម <b>Get Contents of URL</b> (URL = Text)</li>
-        <li>បន្ថែម <b>Get Dictionary Value</b> → Key: <code>msg</code> → បន្ទាប់មក <b>Show Notification</b> (Dictionary Value)</li>
+        <li><b>Shortcuts</b> → <b>Automation</b> → <b>+</b> → <b>Wi-Fi</b></li>
+        <li>ជ្រើស WiFi កន្លែងធ្វើការ → <b>Is Joined</b> → <b>Run Immediately</b> → Next → <b>New Blank Automation</b></li>
+        <li>បន្ថែម <b>Wait</b> 5 seconds → បន្ថែម <b>Open URLs</b> → បិទភ្ជាប់លីង «ចូល»</li>
       </ol>
       <p style="margin-top:8px"><b>B. ស្កេនចេញ ពេលដាច់ WiFi (មានសួរ)</b></p>
       <ol style="padding-left:20px">
-        <li>Automation → <b>+</b> → <b>Wi-Fi</b> → WiFi ដដែល → ធីក <b>Is Left</b> → <b>Run Immediately</b></li>
-        <li>បន្ថែម <b>Choose from Menu</b> → Prompt: <code>ចាកចេញពីការងារ? ស្កេនចេញ?</code> → ជម្រើស <code>✅ ស្កេនចេញ</code> និង <code>❌ ទេ</code></li>
-        <li>ក្រោម <b>✅ ស្កេនចេញ</b>៖ ដាក់ <b>Get Current IP Address</b> → <b>Text</b> (លីង «ចេញ» + Current IP Address) → <b>Get Contents of URL</b> → <b>Get Dictionary Value</b> <code>msg</code> → <b>Show Notification</b></li>
-        <li>ក្រោម <b>❌ ទេ</b>៖ ទុកទទេ (WiFi ដាច់មួយភ្លែត មិនកត់ចេញ)</li>
+        <li>Automation → <b>+</b> → <b>Wi-Fi</b> → WiFi ដដែល → <b>Is Left</b> → <b>Run Immediately</b></li>
+        <li>បន្ថែម <b>Choose from Menu</b> → Prompt: <code>ចាកចេញពីការងារ? ស្កេនចេញ?</code> → ជម្រើស <code>✅ ស្កេនចេញ</code> / <code>❌ ទេ</code></li>
+        <li>ក្រោម <b>✅ ស្កេនចេញ</b> ដាក់ <b>Open URLs</b> → លីង «ចេញ»។ ក្រោម <b>❌ ទេ</b> ទុកទទេ</li>
       </ol>
-      <p class="muted" style="margin-top:6px">បើ iPhone មិនលោតម៉ឺនុយ សូមជ្រើស <b>Run After Confirmation</b> ជំនួស Run Immediately — វានឹងលោតជូនដំណឹងឲ្យចុចបញ្ជាក់។</p>
+      <p class="muted" style="margin-top:6px">បើម៉ឺនុយមិនលោត សូមជ្រើស <b>Run After Confirmation</b> ជំនួស។ ពេលទូរសព្ទចាក់សោ Safari នឹងបើកពេលដោះសោ។</p>
     </details>
   </div>
 
   <p class="muted" style="text-align:center" id="hours"></p>
 </main>
 
-<!-- toast -->
 <div id="toast"><div class="box"><div class="ic" id="tIc"></div><h2 id="tTitle"></h2><p id="tMsg"></p><button onclick="closeToast()">យល់ព្រម</button></div></div>
 
-<!-- admin -->
 <div id="admin">
   <div class="top"><h3 style="margin:0">⚙️ អ្នកគ្រប់គ្រង</h3><button class="btn gray" onclick="closeAdmin()">✕ បិទ</button></div>
   <div class="wrap">
     <div class="card" id="adminLogin">
-      <label>PIN អ្នកគ្រប់គ្រង</label>
+      <label>PIN អ្នកគ្រប់គ្រង (លើកដំបូង: 1234)</label>
       <input id="adminPin" type="password" inputmode="numeric" placeholder="••••">
-      <button class="btn" style="width:100%;margin-top:12px" onclick="loadReport()">ចូល</button>
+      <button class="btn" style="width:100%;margin-top:12px" onclick="adminLogin()">ចូល</button>
     </div>
     <div id="adminBody" style="display:none">
       <div class="card">
@@ -155,30 +147,43 @@
           <div><b id="sLate" style="color:var(--red)">0</b><span class="muted">យឺត</span></div>
           <div><b id="sAbs" style="color:var(--orange)">0</b><span class="muted">មិនមានវេន</span></div>
         </div>
-        <div class="scroll"><table><thead><tr><th>ឈ្មោះ</th><th>ចូល</th><th>ចេញ</th><th>ម៉ោង</th><th>ស្ថានភាព</th></tr></thead><tbody id="repBody"></tbody></table></div>
+        <div class="scroll"><table><thead><tr><th>ឈ្មោះ</th><th>ចូល</th><th>ចេញ</th><th>ម៉ោង</th><th>ស្ថានភាព</th><th></th></tr></thead><tbody id="repBody"></tbody></table></div>
         <p class="muted" style="margin-top:10px" id="absList"></p>
       </div>
 
       <div class="card">
         <h3>📶 WiFi កន្លែងធ្វើការ</h3>
         <p class="muted">IP បច្ចុប្បន្នរបស់ឧបករណ៍នេះ៖ <b id="curIp">-</b></p>
-        <p class="muted" style="margin:6px 0">ភ្ជាប់ WiFi កន្លែងធ្វើការ (បិទ Mobile Data) រួចចុចប៊ូតុងខាងក្រោម ដើម្បីអនុញ្ញាត WiFi នេះ៖</p>
+        <p class="muted" style="margin:6px 0">ភ្ជាប់ WiFi កន្លែងធ្វើការ (បិទ Mobile Data) រួចចុច៖</p>
         <button class="btn" onclick="addIp()">➕ អនុញ្ញាត WiFi ដែលកំពុងភ្ជាប់</button>
         <div id="ipList" style="margin-top:10px"></div>
       </div>
 
       <div class="card">
-        <h3>👤 បន្ថែមបុគ្គលិក</h3>
+        <h3>👤 បុគ្គលិក</h3>
         <div class="grid2">
           <input id="newName" placeholder="ឈ្មោះ">
           <input id="newPin" inputmode="numeric" maxlength="6" placeholder="PIN ៤-៦ ខ្ទង់">
         </div>
         <button class="btn" style="margin-top:10px" onclick="addStaff()">➕ បន្ថែម</button>
+        <div id="staffList" style="margin-top:12px"></div>
+      </div>
+
+      <div class="card">
+        <h3>🕖 ការកំណត់វេន</h3>
+        <div class="grid2">
+          <div><label>ម៉ោងចាប់ផ្តើម/បញ្ចប់វេន</label><input id="setStart" type="time"></div>
+          <div><label>ឯកតាវេន</label><select id="setUnit"><option value="12">12 ម៉ោង (07:00 / 19:00)</option><option value="24">24 ម៉ោង (07:00 តែប៉ុណ្ណោះ)</option></select></div>
+          <div><label>នាទីអនុគ្រោះ</label><input id="setGrace" type="number" min="0"></div>
+          <div><label>ស្កេនចេញពេលដាច់ WiFi</label><select id="setOff"><option value="1">អនុញ្ញាត (កត់សម្គាល់)</option><option value="0">មិនអនុញ្ញាត</option></select></div>
+          <div><label>PIN Admin ថ្មី (ទុកទទេ = មិនប្តូរ)</label><input id="setAdmin" type="password" inputmode="numeric" maxlength="6"></div>
+        </div>
+        <button class="btn" style="margin-top:12px" onclick="saveSettings()">💾 រក្សាទុក</button>
       </div>
 
       <div class="card" id="qrPrint">
         <h3>🔳 QR សម្រាប់ស្កេន</h3>
-        <p class="muted">បោះពុម្ព ហើយបិទនៅច្រកចូល — បុគ្គលិកស្កេនដោយកាមេរ៉ាទូរសព្ទ។</p>
+        <p class="muted">បោះពុម្ព ហើយបិទនៅច្រកចូល។</p>
         <img id="qrImg" alt="QR">
         <h2 style="text-align:center;font-size:18px">ស្កេនដើម្បីកត់វត្តមាន</h2>
         <button class="btn gray" style="display:block;margin:10px auto 0" onclick="window.print()">🖨️ បោះពុម្ព</button>
@@ -187,31 +192,67 @@
   </div>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
-/* ======== ✏️ ដាក់ Web App URL ពី Apps Script នៅទីនេះ ======== */
-const API_URL = 'PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE';
-/* ============================================================ */
+/* ======== ✏️ បិទភ្ជាប់ firebaseConfig ពី Firebase Console នៅទីនេះ ======== */
+const firebaseConfig = {
+  apiKey: "PASTE_API_KEY",
+  authDomain: "PASTE.firebaseapp.com",
+  databaseURL: "https://PASTE-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "PASTE",
+  appId: "PASTE"
+};
+/* ======================================================================= */
 
+const DEF = { workStart: '07:00', unitH: 12, graceMin: 10, minGapMin: 5, maxShiftH: 72, restH: 4, allowOutOffsite: true };
 const KH_NUM = '០១២៣៤៥៦៧៨៩';
 const kh = s => String(s).replace(/\d/g, d => KH_NUM[d]);
 const DAYS = ['អាទិត្យ','ច័ន្ទ','អង្គារ','ពុធ','ព្រហស្បតិ៍','សុក្រ','សៅរ៍'];
 const MONTHS = ['មករា','កុម្ភៈ','មីនា','មេសា','ឧសភា','មិថុនា','កក្កដា','សីហា','កញ្ញា','តុលា','វិច្ឆិកា','ធ្នូ'];
 const $ = id => document.getElementById(id);
 const ls = { get:k=>{try{return localStorage.getItem(k)}catch(e){return null}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}, del:k=>{try{localStorage.removeItem(k)}catch(e){}} };
+const PAGE_URL = location.href.split('?')[0].split('#')[0];
+const AUTO = new URLSearchParams(location.search).get('auto');   // 'in' | 'out' (ពី Shortcuts)
+if (AUTO) history.replaceState(null, '', PAGE_URL);
 
-let myIp = '', ipOk = false, cur = { open: null, last: null }, report = null, busy = false;
+let db, offset = 0, S = { ...DEF }, staff = {}, myIp = '', ipOk = false;
+let cur = { open: null, last: null }, report = null, busy = false, adminOk = false, autoDone = false;
 
-$('autoIn').checked = ls.get('att_auto') !== '0';   // លំនាំដើម៖ បើក
-
+$('autoIn').checked = ls.get('att_auto') !== '0';
 let device = ls.get('att_device');
 if (!device) { device = 'D' + Math.random().toString(36).slice(2, 10); ls.set('att_device', device); }
 
+/* ---------- ពេលវេលា (ម៉ោង Server · ភ្នំពេញ) ---------- */
+const now = () => Date.now() + offset;
+const pp = ts => new Date(ts + 7 * 3600e3);                 // getUTC* = ម៉ោងភ្នំពេញ
+const p2 = n => String(n).padStart(2, '0');
+const ymd = ts => { const d = pp(ts); return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`; };
+const hm = ts => { const d = pp(ts); return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; };
+const sd = ts => ts ? kh(`${p2(pp(ts).getUTCDate())}/${p2(pp(ts).getUTCMonth() + 1)} ${hm(ts)}`) : '--:--';
+const sdl = ts => { const d = pp(ts); return `${p2(d.getUTCDate())}/${p2(d.getUTCMonth() + 1)} ${hm(ts)}`; };
+const mins = s => { const a = String(s).split(':').map(Number); return a[0] * 60 + (a[1] || 0); };
+const dayStart = date => new Date(date + 'T00:00:00+07:00').getTime();
+
 function tick() {
-  const d = new Date();
-  $('clock').textContent = kh(d.toTimeString().slice(0, 8));
-  $('dateKh').textContent = `ថ្ងៃ${DAYS[d.getDay()]} ទី${kh(d.getDate())} ខែ${MONTHS[d.getMonth()]} ឆ្នាំ${kh(d.getFullYear())}`;
+  const d = pp(now());
+  $('clock').textContent = kh(`${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())}`);
+  $('dateKh').textContent = `ថ្ងៃ${DAYS[d.getUTCDay()]} ទី${kh(d.getUTCDate())} ខែ${MONTHS[d.getUTCMonth()]} ឆ្នាំ${kh(d.getUTCFullYear())}`;
 }
 setInterval(tick, 1000); tick();
+
+/* ព្រំដែនវេនជិតបំផុត (07:00 / 19:00) */
+function boundary(ts) {
+  const unit = Number(S.unitH || 24) * 60;
+  const d = pp(ts), tod = d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60;
+  const delta = ((tod - mins(S.workStart)) % unit + unit) % unit;
+  return { delta, unit, at: ts + (delta < unit / 2 ? -delta : unit - delta) * 60000 };
+}
+
+async function sha(t) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('scan-in-out:' + t));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
 
 async function getIp() {
   const srcs = [
@@ -224,17 +265,7 @@ async function getIp() {
   }
   return '';
 }
-
-async function api(body) {
-  const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
-  const t = await r.text();
-  try { return JSON.parse(t); }
-  catch (e) {
-    if (/accounts\.google|ServiceLogin|signin/i.test(t)) throw new Error('Apps Script មិនទាន់បើកឲ្យ "Anyone" ចូលប្រើ — Deploy › Manage deployments › Who has access: Anyone');
-    const m = t.match(/<div[^>]*>([^<]*(?:Script function not found|Error|កំហុស)[^<]*)<\/div>/i);
-    throw new Error('Apps Script ឆ្លើយជា HTML មិនមែន JSON' + (m ? ': ' + m[1] : '') + ' — ពិនិត្យថា URL បញ្ចប់ដោយ /exec ហើយបាន Deploy "New version"');
-  }
-}
+const ipList = () => Object.values(S.allowedIps || {});
 
 function setNet(state, title, sub) {
   $('net').className = 'card net ' + state;
@@ -242,41 +273,55 @@ function setNet(state, title, sub) {
   $('netTitle').textContent = title; $('netSub').textContent = sub || '';
 }
 
+/* ---------- ចាប់ផ្តើម ---------- */
 async function init() {
-  if (API_URL.includes('PASTE_')) { setNet('bad', 'មិនទាន់កំណត់ API_URL', 'សូមដាក់ Web App URL ក្នុង index.html'); return; }
-  setNet('', 'កំពុងពិនិត្យ WiFi…', '');
-  myIp = await getIp();
+  if (firebaseConfig.apiKey.includes('PASTE')) { setNet('bad', 'មិនទាន់កំណត់ firebaseConfig', 'សូមបិទភ្ជាប់ config ក្នុង index.html'); return; }
   try {
-    const d = await api({ action: 'init', ip: myIp });
-    if (!d.ok) throw new Error(d.msg);
-    ipOk = d.ipOk;
-    if (d.noIpSet) setNet('bad', 'មិនទាន់ចុះឈ្មោះ WiFi កន្លែងធ្វើការ', 'អ្នកគ្រប់គ្រងត្រូវចុច ⚙️ ដើម្បីអនុញ្ញាត WiFi');
+    if (!db) {
+      firebase.initializeApp(firebaseConfig);
+      db = firebase.database();
+      db.ref('.info/serverTimeOffset').on('value', s => offset = s.val() || 0);
+    }
+    setNet('', 'កំពុងពិនិត្យ WiFi…', '');
+    const [ip, setSnap, stSnap] = await Promise.all([getIp(), db.ref('settings').get(), db.ref('staff').get()]);
+    myIp = ip;
+    if (!setSnap.exists()) await db.ref('settings').set({ ...DEF, adminPinHash: await sha('1234') });   // លើកដំបូង
+    S = { ...DEF, ...(setSnap.val() || {}) };
+    staff = stSnap.val() || {};
+    const ips = ipList();
+    ipOk = !!myIp && ips.includes(myIp);
+    if (!ips.length) setNet('bad', 'មិនទាន់ចុះឈ្មោះ WiFi កន្លែងធ្វើការ', 'អ្នកគ្រប់គ្រងត្រូវចុច ⚙️ ដើម្បីអនុញ្ញាត WiFi');
     else if (ipOk) setNet('ok', 'បានភ្ជាប់ WiFi កន្លែងធ្វើការ', 'អាចស្កេនបាន · IP ' + myIp);
     else setNet('bad', 'មិនមែន WiFi កន្លែងធ្វើការ', 'សូមភ្ជាប់ WiFi កន្លែងធ្វើការ និងបិទ Mobile Data · IP ' + (myIp || '?'));
-    const sel = $('staff');
-    sel.innerHTML = '<option value="">— ជ្រើសរើសឈ្មោះ —</option>' + d.staff.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
-    $('hours').textContent = `ម៉ោងធ្វើការ ${kh(d.workStart)} – ${kh(d.workEnd)}`;
-    const saved = ls.get('att_staff');
-    if (saved && d.staff.some(s => s.id === saved)) {
-      sel.value = saved; $('pin').value = ls.get('att_pin') || '';
+
+    const act = Object.entries(staff).filter(([, v]) => v.active !== false).sort((a, b) => a[1].name.localeCompare(b[1].name));
+    const sel = $('staff'), keep = sel.value;
+    sel.innerHTML = '<option value="">— ជ្រើសរើសឈ្មោះ —</option>' + act.map(([id, v]) => `<option value="${id}">${v.name}</option>`).join('');
+    $('hours').textContent = `វេនចាប់ផ្តើម/បញ្ចប់ ${kh(S.workStart)}` + (Number(S.unitH) === 12 ? ` ឬ ${kh(hm(dayStart('2000-01-01') + (mins(S.workStart) + 720) * 60000))}` : '');
+
+    const saved = keep || ls.get('att_staff');
+    if (saved && staff[saved]) {
+      sel.value = saved; if (!$('pin').value) $('pin').value = ls.get('att_pin') || '';
       await onStaff();
-      // ⚡ ស្កេនចូលអូតូ៖ ចងចាំឈ្មោះ+PIN, WiFi ត្រឹមត្រូវ, មិនមានវេនកំពុងបើក (Server ការពារពេលទើបចេញវេន)
-      if ($('autoIn').checked && ipOk && $('pin').value && !cur.open && !busy) punch(true);
+      if (!autoDone && $('pin').value && !busy) {
+        autoDone = true;
+        if (AUTO === 'out' && cur.open) punch('out', 'shortcut');
+        else if ((AUTO === 'in' || $('autoIn').checked) && ipOk && !cur.open) punch('in', AUTO ? 'shortcut' : 'auto');
+      }
     }
-  } catch (e) { setNet('bad', 'មិនអាចភ្ជាប់ម៉ាស៊ីនមេ', String(e.message || e)); }
+  } catch (e) { setNet('bad', 'មិនអាចភ្ជាប់ Firebase', String(e.message || e)); }
 }
+
+async function shiftOf(key) { if (!key) return null; const s = await db.ref('shifts/' + key).get(); return s.exists() ? { key, ...s.val() } : null; }
 
 async function onStaff() {
   const id = $('staff').value;
   cur = { open: null, last: null }; renderToday();
   if (!id) return;
-  try { const d = await api({ action: 'status', staffId: id }); if (d.ok) cur = d; } catch (e) {}
+  const [o, l] = await Promise.all([db.ref('open/' + id).get(), db.ref('last/' + id).get()]);
+  cur = { open: await shiftOf(o.val()), last: await shiftOf(l.val()) };
   renderToday();
 }
-
-// '2026-11-30 07:05:00' → '៣០/១១ ០៧:០៥'
-const sd = x => x && x.length >= 16 ? kh(x.slice(8, 10) + '/' + x.slice(5, 7) + ' ' + x.slice(11, 16)) : (x === '-' ? 'ភ្លេចស្កេន' : '--:--');
-function workedH(inS) { const d = new Date(inS.replace(' ', 'T') + '+07:00'); return ((Date.now() - d) / 36e5).toFixed(1); }
 
 function renderToday() {
   const btn = $('punchBtn'), id = $('staff').value;
@@ -285,45 +330,103 @@ function renderToday() {
   const o = cur.open, l = cur.last;
   if (o) {
     $('cardTitle').textContent = '🟢 កំពុងក្នុងវេន';
-    $('tIn').textContent = sd(o.in); $('tOut').textContent = '--:--';
-    $('tStatus').textContent = `${o.status} · បានធ្វើការ ${kh(workedH(o.in))} ម៉ោង`;
-    btn.textContent = '👋 ស្កេនចេញ (បញ្ចប់វេន)'; btn.className = 'big out'; btn.disabled = !id || !ipOk;
+    $('tIn').textContent = sd(o.inTs); $('tOut').textContent = '--:--';
+    $('tStatus').textContent = `${o.status} · បានធ្វើការ ${kh(((now() - o.inTs) / 36e5).toFixed(1))} ម៉ោង`;
+    btn.textContent = '👋 ស្កេនចេញ (បញ្ចប់វេន)'; btn.className = 'big out'; btn.disabled = !ipOk;
   } else {
     $('cardTitle').textContent = l ? '📋 វេនចុងក្រោយ' : '📋 វេន';
-    $('tIn').textContent = l ? sd(l.in) : '--:--'; $('tOut').textContent = l ? sd(l.out) : '--:--';
+    $('tIn').textContent = l ? sd(l.inTs) : '--:--';
+    $('tOut').textContent = l ? (l.forgot ? 'ភ្លេចស្កេន' : sd(l.outTs)) : '--:--';
     $('tStatus').textContent = l ? l.status + (l.hours ? ` · ${kh(l.hours)} ម៉ោង` : '') : 'មិនទាន់មានវេន';
     btn.textContent = '✋ ស្កេនចូល (ចាប់ផ្តើមវេន)'; btn.className = 'big'; btn.disabled = !id || !ipOk;
   }
 }
 
-async function punch(auto) {
+/* ---------- ស្កេន ----------
+   mode: 'in' = ចូលតែប៉ុណ្ណោះ · 'out' = ចេញតែប៉ុណ្ណោះ · '' = ប្តូរ (ប៊ូតុង)
+   src : '' ប៊ូតុង · 'auto' បើកទំព័រ · 'shortcut' ពី Shortcuts */
+async function punch(mode, src) {
   if (busy) return;
-  auto = auto === true;
+  const quiet = src === 'auto';
   const id = $('staff').value, pin = $('pin').value.trim();
-  if (!id || !pin) return auto ? null : toast('⚠️', 'ខ្វះព័ត៌មាន', 'សូមជ្រើសឈ្មោះ និងបញ្ចូល PIN');
-  if (auto && cur.open) return;                          // អូតូ = ស្កេនចូលតែប៉ុណ្ណោះ
-  if (!auto && cur.open && !confirm(`បញ្ជាក់៖ បញ្ចប់វេន និងស្កេនចេញឥឡូវនេះ?\n(ចូល ${sd(cur.open.in)})`)) return;
+  if (!id || !pin) return quiet ? null : toast('⚠️', 'ខ្វះព័ត៌មាន', 'សូមជ្រើសឈ្មោះ និងបញ្ចូល PIN');
+  if (!src && cur.open && !confirm(`បញ្ជាក់៖ បញ្ចប់វេន និងស្កេនចេញឥឡូវនេះ?\n(ចូល ${sd(cur.open.inTs)})`)) return;
   busy = true; const btn = $('punchBtn'); btn.textContent = '⏳ កំពុងកត់ត្រា…'; btn.disabled = true;
   try {
-    myIp = await getIp();
-    const body = { action: 'punch', staffId: id, pin, ip: myIp, device };
-    if (auto) body.mode = 'in';
-    const d = await api(body);
-    if (d.ok) {
-      if ($('remember').checked) { ls.set('att_staff', id); ls.set('att_pin', pin); } else { ls.del('att_staff'); ls.del('att_pin'); }
-      if (d.type === 'in') { if (navigator.vibrate) navigator.vibrate(120); toast('✅', auto ? '⚡ ស្កេនចូលអូតូជោគជ័យ' : 'ស្កេនចូលជោគជ័យ', `${d.name}\nចូល ${sd(d.time)}\n${d.status}`); }
-      else if (d.type === 'out') { if (navigator.vibrate) navigator.vibrate(120); toast('👋', 'ស្កេនចេញជោគជ័យ', `${d.name}\nចូល ${sd(d.in)} → ចេញ ${sd(d.time)}\nធ្វើការ ${kh(d.hours)} ម៉ោង\n${d.status}`); }
-      // 'rest' / 'already' : ស្ងាត់
-    } else if (!auto) toast('❌', 'មិនបានកត់ត្រា', d.msg);
-  } catch (e) { if (!auto) toast('❌', 'បញ្ហាបណ្តាញ', String(e.message || e)); }
+    const st = staff[id];
+    if (!st || st.active === false || st.pinHash !== await sha(pin)) throw new Error('❌ ឈ្មោះ ឬ PIN មិនត្រឹមត្រូវ');
+    myIp = await getIp(); ipOk = !!myIp && ipList().includes(myIp);
+    const r = await doPunch(id, st, mode, src);
+    if ($('remember').checked) { ls.set('att_staff', id); ls.set('att_pin', pin); } else { ls.del('att_staff'); ls.del('att_pin'); }
+    if (r.type === 'in' || r.type === 'out') {
+      if (navigator.vibrate) navigator.vibrate(120);
+      const head = r.type === 'in' ? (src ? '⚡ ស្កេនចូលអូតូជោគជ័យ' : 'ស្កេនចូលជោគជ័យ') : 'ស្កេនចេញជោគជ័យ';
+      toast(r.type === 'in' ? '✅' : '👋', head, r.msg);
+    } else if (!quiet) toast('ℹ️', 'ព័ត៌មាន', r.msg);
+  } catch (e) { if (!quiet) toast('❌', 'មិនបានកត់ត្រា', String(e.message || e)); }
   busy = false; await onStaff();
 }
 
+async function doPunch(id, st, mode, src) {
+  const t = now(), grace = Number(S.graceMin || 0);
+  const notWifi = new Error('❌ មិនមែន WiFi កន្លែងធ្វើការទេ (IP ' + (myIp || '?') + ')។ សូមភ្ជាប់ WiFi កន្លែងធ្វើការ ហើយបិទ Mobile Data / VPN');
+  let open = await shiftOf((await db.ref('open/' + id).get()).val());
+
+  // វេនបើកយូរពេក → ភ្លេចស្កេនចេញ
+  if (open && (t - open.inTs) / 36e5 > Number(S.maxShiftH || 72) && mode !== 'out') {
+    await db.ref().update({ ['shifts/' + open.key + '/forgot']: true, ['shifts/' + open.key + '/status']: open.status + ' / ⚠️ ភ្លេចស្កេនចេញ', ['open/' + id]: null });
+    open = null;
+  }
+
+  /* ===== ស្កេនចូល ===== */
+  if (!open) {
+    if (mode === 'out') return { type: 'none', msg: '⚠️ ' + st.name + ' មិនមានវេនកំពុងបើកទេ' };
+    if (!ipOk) throw notWifi;
+    if (mode === 'in') {
+      const last = await shiftOf((await db.ref('last/' + id).get()).val());
+      if (last && last.outTs && (t - last.outTs) / 36e5 < Number(S.restH || 0))
+        return { type: 'rest', msg: st.name + ' ទើបចេញវេន ' + sdl(last.outTs) + ' — មិនស្កេនចូលអូតូ' };
+    }
+    const b = boundary(t), late = Math.round(b.delta);
+    const status = (late > grace && late < b.unit / 2) ? 'យឺត ' + late + ' នាទី' : 'ទាន់ម៉ោង';
+    const key = db.ref('shifts').push().key;
+    const tx = await db.ref('open/' + id).transaction(c => c ? undefined : key);   // ការពារស្កេនជាន់
+    if (!tx.committed) return { type: 'already', msg: st.name + ' កំពុងក្នុងវេនរួចហើយ' };
+    await db.ref().update({
+      ['shifts/' + key]: { staffId: id, name: st.name, inTs: firebase.database.ServerValue.TIMESTAMP, inDate: ymd(t), status, ipIn: myIp, device: (src === 'shortcut' ? 'Shortcut ' : '') + device },
+      ['last/' + id]: key
+    });
+    return { type: 'in', msg: `${st.name}\nចូល ${sdl(t)}\n${status}` };
+  }
+
+  /* ===== មានវេនកំពុងបើក ===== */
+  if (mode === 'in') return { type: 'already', msg: st.name + ' កំពុងក្នុងវេន (ចូល ' + sdl(open.inTs) + ')' };
+  const offsite = !ipOk;
+  if (offsite && (src !== 'shortcut' || S.allowOutOffsite === false)) throw notWifi;
+  const gapMin = (t - open.inTs) / 60000;
+  if (gapMin < Number(S.minGapMin || 0)) return { type: 'none', msg: 'ទើបតែស្កេនចូល (' + sdl(open.inTs) + ')។ រង់ចាំបន្តិចសិន' };
+
+  const hours = (gapMin / 60).toFixed(2);
+  const b = boundary(open.inTs), unitMs = b.unit * 60000;
+  const n = Math.max(1, Math.round((t - b.at) / unitMs));
+  const diff = Math.round((t - (b.at + n * unitMs)) / 60000);
+  let status = open.status + ' · វេន ' + (n * b.unit / 60) + 'ម៉ោង';
+  if (diff < -grace) status += ' / ចេញមុន ' + (-diff) + ' នាទី';
+  else if (diff > grace) status += ' / លើសម៉ោង ' + diff + ' នាទី';
+  if (offsite) status += ' (ចេញពេលដាច់ WiFi)';
+  await db.ref().update({
+    ['shifts/' + open.key + '/outTs']: firebase.database.ServerValue.TIMESTAMP,
+    ['shifts/' + open.key + '/hours']: hours,
+    ['shifts/' + open.key + '/status']: status,
+    ['shifts/' + open.key + '/ipOut']: myIp,
+    ['open/' + id]: null
+  });
+  return { type: 'out', msg: `${st.name}\nចូល ${sdl(open.inTs)} → ចេញ ${sdl(t)}\nធ្វើការ ${hours} ម៉ោង\n${status}` };
+}
+
 async function copyLink(mode) {
-  const id = $('staff').value, pin = $('pin').value.trim();
-  if (!id || !pin) return toast('⚠️', 'ខ្វះព័ត៌មាន', 'សូមជ្រើសឈ្មោះ និងបញ្ចូល PIN ជាមុនសិន');
-  const link = `${API_URL}?action=punch&mode=${mode}&staffId=${encodeURIComponent(id)}&pin=${encodeURIComponent(pin)}&ip=`;
-  try { await navigator.clipboard.writeText(link); toast('📋', 'បានចម្លង', `លីង «${mode === 'in' ? 'ចូល' : 'ចេញ'}» រួចរាល់\nបិទភ្ជាប់ក្នុង Text នៃ Shortcuts`); }
+  const link = PAGE_URL + '?auto=' + mode;
+  try { await navigator.clipboard.writeText(link); toast('📋', 'បានចម្លង', `លីង «${mode === 'in' ? 'ចូល' : 'ចេញ'}»\n${link}\nបិទភ្ជាប់ក្នុង Open URLs នៃ Shortcuts`); }
   catch (e) { prompt('ចម្លងលីងនេះ៖', link); }
 }
 
@@ -333,50 +436,87 @@ function closeToast() { $('toast').style.display = 'none'; }
 /* ===== Admin ===== */
 function openAdmin() {
   $('admin').style.display = 'block';
-  $('repDate').value = new Date().toLocaleDateString('en-CA');
-  const url = location.href.split('?')[0].split('#')[0];
-  $('qrImg').src = 'https://api.qrserver.com/v1/create-qr-code/?size=440x440&margin=10&data=' + encodeURIComponent(url);
+  $('repDate').value = ymd(now());
+  $('qrImg').src = 'https://api.qrserver.com/v1/create-qr-code/?size=440x440&margin=10&data=' + encodeURIComponent(PAGE_URL);
 }
 function closeAdmin() { $('admin').style.display = 'none'; init(); }
 
+async function adminLogin() {
+  if (!db) return toast('❌', 'មិនទាន់ភ្ជាប់ Firebase', '');
+  const s = (await db.ref('settings').get()).val() || {};
+  if (s.adminPinHash !== await sha($('adminPin').value.trim())) return toast('❌', 'មិនអាចចូល', 'PIN អ្នកគ្រប់គ្រងមិនត្រឹមត្រូវ');
+  adminOk = true; S = { ...DEF, ...s };
+  $('adminLogin').style.display = 'none'; $('adminBody').style.display = '';
+  $('setStart').value = S.workStart; $('setUnit').value = String(S.unitH); $('setGrace').value = S.graceMin; $('setOff').value = S.allowOutOffsite === false ? '0' : '1';
+  loadReport();
+}
+
 async function loadReport() {
-  const pin = $('adminPin').value.trim();
-  if (!pin) return;
-  try {
-    if (!myIp) myIp = await getIp();
-    const d = await api({ action: 'admin', adminPin: pin, date: $('repDate').value, ip: myIp });
-    if (!d.ok) return toast('❌', 'មិនអាចចូល', d.msg);
-    report = d;
-    $('adminLogin').style.display = 'none'; $('adminBody').style.display = '';
-    $('sIn').textContent = kh(d.rows.filter(r => !r.out).length);
-    $('sLate').textContent = kh(d.rows.filter(r => r.date === d.date && r.status.includes('យឺត')).length);
-    $('sAbs').textContent = kh(d.noShift.length);
-    $('repBody').innerHTML = d.rows.map(r => `<tr><td>${r.name}</td><td>${sd(r.in)}</td><td>${r.out ? sd(r.out) : '🟢 កំពុងក្នុងវេន'}</td><td>${r.hours || (r.out ? '-' : workedH(r.in))}</td><td><span class="tag ${/យឺត|មុន|ភ្លេច/.test(r.status) ? 'late' : ''}">${r.status}</span></td></tr>`).join('') || '<tr><td colspan="5" class="muted">គ្មានទិន្នន័យ</td></tr>';
-    $('absList').textContent = d.noShift.length ? '⚪ មិនមានវេន / មិនបានស្កេន៖ ' + d.noShift.join(', ') : '';
-    $('curIp').textContent = d.currentIp || '?';
-    $('ipList').innerHTML = d.ips.length ? d.ips.map(ip => `<span class="chip">📶 ${ip} ${ip === d.currentIp ? '(ឧបករណ៍នេះ)' : ''}<button onclick="removeIp('${ip}')">✕</button></span>`).join('') : '<span class="muted">មិនទាន់មាន WiFi ដែលអនុញ្ញាត</span>';
-  } catch (e) { toast('❌', 'បញ្ហាបណ្តាញ', String(e.message || e)); }
+  if (!adminOk) return;
+  const date = $('repDate').value, d0 = dayStart(date), d1 = d0 + 864e5;
+  const [shSnap, stSnap, setSnap] = await Promise.all([
+    db.ref('shifts').orderByChild('inTs').startAt(d0 - Number(S.maxShiftH || 72) * 36e5 - 864e5).endAt(d1).get(),
+    db.ref('staff').get(), db.ref('settings').get()
+  ]);
+  staff = stSnap.val() || {}; S = { ...DEF, ...(setSnap.val() || {}) };
+  const rows = [];
+  shSnap.forEach(c => { const v = { key: c.key, ...c.val() }; const end = v.outTs || (v.forgot ? v.inTs : now()); if (v.inTs < d1 && end >= d0) rows.push(v); });
+  rows.sort((a, b) => a.inTs - b.inTs);
+  const seen = rows.map(r => r.staffId);
+  const noShift = Object.entries(staff).filter(([id, v]) => v.active !== false && !seen.includes(id)).map(([, v]) => v.name);
+  report = { date, rows, noShift };
+  $('sIn').textContent = kh(rows.filter(r => !r.outTs && !r.forgot).length);
+  $('sLate').textContent = kh(rows.filter(r => r.inDate === date && /យឺត/.test(r.status)).length);
+  $('sAbs').textContent = kh(noShift.length);
+  $('repBody').innerHTML = rows.map(r => `<tr><td>${r.name}</td><td>${sd(r.inTs)}</td><td>${r.outTs ? sd(r.outTs) : r.forgot ? '⚠️' : '🟢 ក្នុងវេន'}</td><td>${r.hours || (r.outTs || r.forgot ? '-' : ((now() - r.inTs) / 36e5).toFixed(1))}</td><td><span class="tag ${/យឺត|មុន|ភ្លេច|ដាច់/.test(r.status) ? 'late' : ''}">${r.status}</span></td><td>${!r.outTs && !r.forgot ? `<button class="btn gray" style="padding:4px 8px" onclick="forceOut('${r.key}','${r.staffId}')">បិទវេន</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">គ្មានទិន្នន័យ</td></tr>';
+  $('absList').textContent = noShift.length ? '⚪ មិនមានវេន / មិនបានស្កេន៖ ' + noShift.join(', ') : '';
+  myIp = await getIp();
+  $('curIp').textContent = myIp || '?';
+  const ips = Object.entries(S.allowedIps || {});
+  $('ipList').innerHTML = ips.length ? ips.map(([k, ip]) => `<span class="chip">📶 ${ip} ${ip === myIp ? '(ឧបករណ៍នេះ)' : ''}<button onclick="removeIp('${k}','${ip}')">✕</button></span>`).join('') : '<span class="muted">មិនទាន់មាន WiFi ដែលអនុញ្ញាត</span>';
+  $('staffList').innerHTML = Object.entries(staff).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, v]) =>
+    `<span class="chip" style="${v.active === false ? 'opacity:.5' : ''}">👤 ${v.name}<button title="${v.active === false ? 'បើកវិញ' : 'បិទ'}" onclick="toggleStaff('${id}')">${v.active === false ? '↺' : '✕'}</button></span>`).join('');
 }
 
 async function addIp() {
   myIp = await getIp();
+  if (!myIp) return toast('❌', 'រកមិនឃើញ IP', '');
+  if (ipList().includes(myIp)) return toast('ℹ️', 'មានរួចហើយ', myIp);
   if (!confirm('អនុញ្ញាត IP ' + myIp + ' ជា WiFi កន្លែងធ្វើការ?')) return;
-  const d = await api({ action: 'addIp', adminPin: $('adminPin').value.trim(), ip: myIp });
-  toast(d.ok ? '✅' : '❌', d.ok ? 'រួចរាល់' : 'បរាជ័យ', d.msg); loadReport();
+  await db.ref('settings/allowedIps').push(myIp);
+  toast('✅', 'រួចរាល់', 'បានចុះឈ្មោះ WiFi នេះ (' + myIp + ')'); loadReport();
 }
-async function removeIp(ip) {
-  if (!confirm('លុប IP ' + ip + '?')) return;
-  const d = await api({ action: 'removeIp', adminPin: $('adminPin').value.trim(), target: ip, ip: myIp });
-  toast(d.ok ? '🗑️' : '❌', d.ok ? 'បានលុប' : 'បរាជ័យ', d.msg); loadReport();
-}
+async function removeIp(k, ip) { if (!confirm('លុប IP ' + ip + '?')) return; await db.ref('settings/allowedIps/' + k).remove(); loadReport(); }
+
 async function addStaff() {
-  const d = await api({ action: 'addStaff', adminPin: $('adminPin').value.trim(), name: $('newName').value, pin: $('newPin').value, ip: myIp });
-  toast(d.ok ? '✅' : '❌', d.ok ? 'រួចរាល់' : 'បរាជ័យ', d.msg);
-  if (d.ok) { $('newName').value = ''; $('newPin').value = ''; }
+  const name = $('newName').value.trim(), pin = $('newPin').value.trim();
+  if (!name || !/^\d{4,6}$/.test(pin)) return toast('⚠️', 'ខ្វះព័ត៌មាន', 'សូមបញ្ចូលឈ្មោះ និង PIN ៤-៦ ខ្ទង់');
+  await db.ref('staff').push({ name, pinHash: await sha(pin), active: true });
+  $('newName').value = ''; $('newPin').value = '';
+  toast('✅', 'រួចរាល់', 'បានបន្ថែម ' + name); loadReport();
+}
+async function toggleStaff(id) {
+  const v = staff[id]; if (!confirm((v.active === false ? 'បើកវិញ ' : 'បិទ ') + v.name + '?')) return;
+  await db.ref('staff/' + id + '/active').set(v.active === false); loadReport();
+}
+async function forceOut(key, id) {
+  if (!confirm('បិទវេននេះជា «ភ្លេចស្កេនចេញ»?')) return;
+  const s = await shiftOf(key);
+  await db.ref().update({ ['shifts/' + key + '/forgot']: true, ['shifts/' + key + '/status']: s.status + ' / ⚠️ ភ្លេចស្កេនចេញ (Admin បិទ)', ['open/' + id]: null });
+  loadReport();
+}
+async function saveSettings() {
+  const u = { workStart: $('setStart').value || '07:00', unitH: Number($('setUnit').value), graceMin: Number($('setGrace').value || 0), allowOutOffsite: $('setOff').value === '1' };
+  const np = $('setAdmin').value.trim();
+  if (np) { if (!/^\d{4,6}$/.test(np)) return toast('⚠️', 'PIN មិនត្រឹមត្រូវ', 'PIN Admin ត្រូវ ៤-៦ ខ្ទង់'); u.adminPinHash = await sha(np); }
+  await db.ref('settings').update(u); $('setAdmin').value = '';
+  toast('✅', 'បានរក្សាទុក', ''); loadReport();
 }
 function exportCsv() {
   if (!report) return;
-  const rows = [['ID','ឈ្មោះ','ចូល','ចេញ','ម៉ោងធ្វើការ','ស្ថានភាព'], ...report.rows.map(r => [r.id, r.name, r.in, r.out || 'កំពុងក្នុងវេន', r.hours, r.status]), ...report.noShift.map(n => ['', n, '', '', '', 'មិនមានវេន'])];
+  const rows = [['ឈ្មោះ', 'ចូល', 'ចេញ', 'ម៉ោងធ្វើការ', 'ស្ថានភាព'],
+    ...report.rows.map(r => [r.name, ymd(r.inTs) + ' ' + hm(r.inTs), r.outTs ? ymd(r.outTs) + ' ' + hm(r.outTs) : (r.forgot ? 'ភ្លេចស្កេន' : 'កំពុងក្នុងវេន'), r.hours || '', r.status]),
+    ...report.noShift.map(n => [n, '', '', '', 'មិនមានវេន'])];
   const csv = '﻿' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `vattmean_${report.date}.csv`; a.click();
 }

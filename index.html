@@ -267,7 +267,10 @@ setInterval(tick, 1000); tick();
 /* ម៉ោងនៃវេនមួយ ដែលធ្លាក់ក្នុងចន្លោះ [a, b) */
 const endOf = v => v.outTs || (v.forgot ? v.inTs : now());
 const overlapH = (v, a, b) => Math.max(0, Math.min(endOf(v), b) - Math.max(v.inTs, a)) / 36e5;
-const fh = h => (Math.round(h * 100) / 100).toFixed(2);
+const fh = h => (Math.round(h * 100) / 100).toFixed(2);                     // ទុកក្នុង DB
+const dur = h => { const m = Math.max(0, Math.round(Number(h) * 60)), H = Math.floor(m / 60), M = m % 60;   // ៣ម៉ោង ៤៧នាទី
+  return kh(H ? `${H}ម៉ោង` + (M ? ` ${M}នាទី` : '') : `${M}នាទី`); };
+const hcsv = h => { const m = Math.round(Number(h) * 60); return `${Math.floor(m / 60)}:${p2(m % 60)}`; };   // 3:47
 const noteOf = v => [v.offsite ? 'ចេញពេលដាច់ WiFi' : '', v.forgot ? '⚠️ ភ្លេចស្កេនចេញ' : '', v.edited ? '✏️ កែដោយ Admin' : ''].filter(Boolean).join(' · ');
 
 async function sha(t) {
@@ -368,13 +371,13 @@ function renderToday() {
   if (o) {
     $('cardTitle').textContent = '🟢 កំពុងក្នុងវេន';
     $('tIn').textContent = sd(o.inTs); $('tOut').textContent = '--:--';
-    $('tStatus').textContent = `បានធ្វើការ ${kh(fh((now() - o.inTs) / 36e5))} ម៉ោង`;
+    $('tStatus').textContent = `បានធ្វើការ ${dur((now() - o.inTs) / 36e5)}`;
     btn.textContent = '👋 ស្កេនចេញ (បញ្ចប់វេន)'; btn.className = 'big out'; btn.disabled = !ipOk;
   } else {
     $('cardTitle').textContent = l ? '📋 វេនចុងក្រោយ' : '📋 វេន';
     $('tIn').textContent = l ? sd(l.inTs) : '--:--';
     $('tOut').textContent = l ? (l.forgot ? 'ភ្លេចស្កេន' : sd(l.outTs)) : '--:--';
-    $('tStatus').textContent = l ? [l.hours ? `សរុប ${kh(l.hours)} ម៉ោង` : '', noteOf(l)].filter(Boolean).join(' · ') : 'មិនទាន់មានវេន';
+    $('tStatus').textContent = l ? [l.hours ? `សរុប ${dur(l.hours)}` : '', noteOf(l)].filter(Boolean).join(' · ') : 'មិនទាន់មានវេន';
     btn.textContent = '✋ ស្កេនចូល (ចាប់ផ្តើមវេន)'; btn.className = 'big'; btn.disabled = !id || !ipOk;
   }
 }
@@ -450,7 +453,7 @@ async function doPunch(id, st, mode, src) {
   b2.update(db.collection('shifts').doc(open.key), { outTs: t, hours, offsite, ipOut: myIp });
   b2.set(STATE(id), { open: null }, { merge: true });
   await b2.commit();
-  return { type: 'out', msg: `${st.name}\nចូល ${sdl(open.inTs)} → ចេញ ${sdl(t)}\nធ្វើការសរុប ${hours} ម៉ោង` + (offsite ? '\n(ចេញពេលដាច់ WiFi)' : '') };
+  return { type: 'out', msg: `${st.name}\nចូល ${sdl(open.inTs)} → ចេញ ${sdl(t)}\nធ្វើការសរុប ${dur(hours)}` + (offsite ? '\n(ចេញពេលដាច់ WiFi)' : '') };
 }
 
 async function copyLink(mode) {
@@ -495,11 +498,11 @@ async function loadReport() {
   const noShift = Object.entries(staff).filter(([id, v]) => v.active !== false && !seen.includes(id)).map(([, v]) => v.name);
   report = { date, d0, d1, rows, noShift };
   $('sIn').textContent = kh(rows.filter(r => !r.outTs && !r.forgot).length);
-  $('sHrs').textContent = kh(fh(rows.reduce((t, r) => t + overlapH(r, d0, d1), 0)));
+  $('sHrs').textContent = dur(rows.reduce((t, r) => t + overlapH(r, d0, d1), 0));
   $('sAbs').textContent = kh(noShift.length);
   const cin = r => r.inTs >= d0 ? kh(hm(r.inTs)) : `<span class="muted">↩ ${sd(r.inTs)}</span>`;
   const cout = r => r.forgot ? '⚠️' : !r.outTs ? (now() < d1 ? '🟢 កំពុងធ្វើ' : `<span class="muted">↪ បន្ត</span>`) : r.outTs < d1 ? kh(hm(r.outTs)) : `<span class="muted">↪ ${sd(r.outTs)}</span>`;
-  $('repBody').innerHTML = rows.map(r => `<tr><td>${r.name}${noteOf(r) ? `<br><span class="tag late">${noteOf(r)}</span>` : ''}</td><td>${cin(r)}</td><td>${cout(r)}</td><td><b>${kh(fh(overlapH(r, d0, d1)))}</b></td><td>${r.hours ? kh(r.hours) : r.forgot ? '-' : kh(fh((now() - r.inTs) / 36e5)) + '…'}</td><td style="white-space:nowrap"><button class="btn gray" style="padding:4px 8px" title="កែ" onclick="editShift('${r.key}')">✏️</button> <button class="btn gray" style="padding:4px 8px" title="លុប" onclick="delShift('${r.key}')">🗑️</button>${!r.outTs && !r.forgot ? ` <button class="btn gray" style="padding:4px 8px" onclick="forceOut('${r.key}','${r.staffId}')">បិទវេន</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">គ្មានទិន្នន័យ</td></tr>';
+  $('repBody').innerHTML = rows.map(r => `<tr><td>${r.name}${noteOf(r) ? `<br><span class="tag late">${noteOf(r)}</span>` : ''}</td><td>${cin(r)}</td><td>${cout(r)}</td><td><b>${dur(overlapH(r, d0, d1))}</b></td><td>${r.hours ? dur(r.hours) : r.forgot ? '-' : dur((now() - r.inTs) / 36e5) + '…'}</td><td style="white-space:nowrap"><button class="btn gray" style="padding:4px 8px" title="កែ" onclick="editShift('${r.key}')">✏️</button> <button class="btn gray" style="padding:4px 8px" title="លុប" onclick="delShift('${r.key}')">🗑️</button>${!r.outTs && !r.forgot ? ` <button class="btn gray" style="padding:4px 8px" onclick="forceOut('${r.key}','${r.staffId}')">បិទវេន</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">គ្មានទិន្នន័យ</td></tr>';
   $('absList').textContent = noShift.length ? '⚪ មិនបានមកថ្ងៃនេះ៖ ' + noShift.join(', ') : '';
   myIp = await getIp();
   $('curIp').textContent = myIp || '?';
@@ -541,7 +544,7 @@ function editShift(key) {
   $('eIn').value = toLocal(r.inTs);
   $('eOut').value = toLocal(r.outTs);
   $('eOpen').checked = !r.outTs && !r.forgot; $('eOut').disabled = $('eOpen').checked;
-  $('eHours').textContent = r.hours ? 'ម៉ោងសរុបបច្ចុប្បន្ន៖ ' + kh(r.hours) : '';
+  $('eHours').textContent = r.hours ? 'ម៉ោងសរុបបច្ចុប្បន្ន៖ ' + dur(r.hours) : '';
   $('editBox').style.display = 'flex';
 }
 async function saveEdit() {
@@ -562,7 +565,7 @@ async function saveEdit() {
   else if (st.open === r.key) b.set(STATE(r.staffId), { open: null }, { merge: true });
   await b.commit();
   $('editBox').style.display = 'none';
-  toast('✅', 'បានកែ', r.name + (open ? '\nចូល ' + sdl(inTs) + ' · កំពុងធ្វើការ' : '\n' + sdl(inTs) + ' → ' + sdl(outTs) + '\nសរុប ' + fh((outTs - inTs) / 36e5) + ' ម៉ោង'));
+  toast('✅', 'បានកែ', r.name + (open ? '\nចូល ' + sdl(inTs) + ' · កំពុងធ្វើការ' : '\n' + sdl(inTs) + ' → ' + sdl(outTs) + '\nសរុប ' + dur((outTs - inTs) / 36e5)));
   loadReport(); loadMonth();
 }
 async function delShift(key) {
@@ -596,7 +599,7 @@ function exportCsv() {
   if (!report) return;
   const { d0, d1 } = report;
   csvDownload([['ឈ្មោះ', 'ចូល', 'ចេញ', 'ម៉ោងថ្ងៃនេះ', 'ម៉ោងសរុបវេន', 'សម្គាល់'],
-    ...report.rows.map(r => [r.name, ymd(r.inTs) + ' ' + hm(r.inTs), r.outTs ? ymd(r.outTs) + ' ' + hm(r.outTs) : (r.forgot ? '' : 'កំពុងធ្វើការ'), fh(overlapH(r, d0, d1)), r.hours || '', noteOf(r)]),
+    ...report.rows.map(r => [r.name, ymd(r.inTs) + ' ' + hm(r.inTs), r.outTs ? ymd(r.outTs) + ' ' + hm(r.outTs) : (r.forgot ? '' : 'កំពុងធ្វើការ'), hcsv(overlapH(r, d0, d1)), r.hours ? hcsv(r.hours) : '', noteOf(r)]),
     ...report.noShift.map(n => [n, '', '', '0', '', 'មិនបានមក'])], `vattmean_${report.date}.csv`);
 }
 
@@ -618,12 +621,12 @@ async function loadMonth() {
   });
   const list = Object.values(per).sort((a, b) => a.name.localeCompare(b.name));
   month = { ym, nd, list };
-  $('monBody').innerHTML = list.map(p => { const tot = p.days.reduce((a, b) => a + b, 0); return `<tr><td>${p.name}</td><td>${kh(p.days.filter(h => h > 0).length)}</td><td>${kh(p.shifts)}</td><td><b>${kh(fh(tot))}</b></td></tr>`; }).join('') || '<tr><td colspan="4" class="muted">គ្មានទិន្នន័យ</td></tr>';
+  $('monBody').innerHTML = list.map(p => { const tot = p.days.reduce((a, b) => a + b, 0); return `<tr><td>${p.name}</td><td>${kh(p.days.filter(h => h > 0).length)}</td><td>${kh(p.shifts)}</td><td><b>${dur(tot)}</b></td></tr>`; }).join('') || '<tr><td colspan="4" class="muted">គ្មានទិន្នន័យ</td></tr>';
 }
 function exportMonth() {
   if (!month) return;
   const head = ['ឈ្មោះ', ...Array.from({ length: month.nd }, (_, i) => String(i + 1)), 'ចំនួនថ្ងៃ', 'ម៉ោងសរុប'];
-  csvDownload([head, ...month.list.map(p => [p.name, ...p.days.map(h => h ? fh(h) : ''), p.days.filter(h => h > 0).length, fh(p.days.reduce((a, b) => a + b, 0))])], `vattmean_${month.ym}.csv`);
+  csvDownload([head, ...month.list.map(p => [p.name, ...p.days.map(h => h ? hcsv(h) : ''), p.days.filter(h => h > 0).length, hcsv(p.days.reduce((a, b) => a + b, 0))])], `vattmean_${month.ym}.csv`);
 }
 
 document.querySelectorAll('input[inputmode=numeric]').forEach(i => i.addEventListener('input', () => { const v = en(i.value); if (v !== i.value) i.value = v; }));

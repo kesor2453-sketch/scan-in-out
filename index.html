@@ -227,7 +227,13 @@ async function getIp() {
 
 async function api(body) {
   const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
-  return r.json();
+  const t = await r.text();
+  try { return JSON.parse(t); }
+  catch (e) {
+    if (/accounts\.google|ServiceLogin|signin/i.test(t)) throw new Error('Apps Script មិនទាន់បើកឲ្យ "Anyone" ចូលប្រើ — Deploy › Manage deployments › Who has access: Anyone');
+    const m = t.match(/<div[^>]*>([^<]*(?:Script function not found|Error|កំហុស)[^<]*)<\/div>/i);
+    throw new Error('Apps Script ឆ្លើយជា HTML មិនមែន JSON' + (m ? ': ' + m[1] : '') + ' — ពិនិត្យថា URL បញ្ចប់ដោយ /exec ហើយបាន Deploy "New version"');
+  }
 }
 
 function setNet(state, title, sub) {

@@ -1,0 +1,20 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ប្រព័ន្ធវត្តមាន scan-in-out
+    match /settings/{doc}   { allow read, write: if true; }
+    match /staff/{id}       { allow read, write: if true; }
+    match /state/{id}       { allow read, write: if true; }
+    match /clock/{id}       { allow read, write: if true; }
+    match /shifts/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.staffId is string
+                    && request.resource.data.inTs is number;
+      allow update: if true;
+      allow delete: if false;
+    }
+    // collection ផ្សេងទៀត: បិទ
+    match /{document=**} { allow read, write: if false; }
+  }
+}

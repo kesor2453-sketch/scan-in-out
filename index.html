@@ -121,6 +121,14 @@
     <div class="stt" id="tStatus"></div>
   </div>
 
+  <div class="card" id="myCard" style="display:none">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+      <h3 style="margin:0">📄 តារាងវត្តមានរបស់ខ្ញុំ</h3>
+      <input type="month" id="myMonth" style="width:auto;padding:8px" onchange="loadMySheet()">
+    </div>
+    <div class="scroll" id="mySheet"><p class="muted">កំពុងផ្ទុក…</p></div>
+  </div>
+
   <div class="card" id="autoCard" style="display:none">
     <h3>📲 ស្កេនអូតូពេលភ្ជាប់ / ដាច់ WiFi (iPhone)</h3>
     <p class="muted">រៀបចំម្តងគត់ក្នុងកម្មវិធី <b>Shortcuts</b>។ ត្រូវស្កេនដោយដៃម្តងសិន (ឲ្យទូរសព្ទចងចាំឈ្មោះ + PIN) ហើយប្រើ <b>Safari</b>។</p>
@@ -190,9 +198,8 @@
       </div>
 
       <div class="card" id="sheetPrint">
-        <details id="sheetBox" ontoggle="if (this.open) loadSheet()">
-        <summary class="noprint" style="font-weight:600;font-size:16px;cursor:pointer;list-style:none">📄 តារាងវត្តមានប្រចាំខែ (តាមបុគ្គលិក) <span class="muted" style="font-size:13px;font-weight:400">— ចុចដើម្បីបើក</span></summary>
-        <div class="grid2 noprint" style="margin:12px 0">
+        <h3 class="noprint">📄 តារាងវត្តមានប្រចាំខែ (តាមបុគ្គលិក)</h3>
+        <div class="grid2 noprint" style="margin-bottom:12px">
           <select id="tsStaff" onchange="loadSheet()"><option value="">— ជ្រើសបុគ្គលិក —</option></select>
           <input type="month" id="tsMonth" onchange="loadSheet()">
         </div>
@@ -202,7 +209,6 @@
           <button class="btn gray" onclick="exportSheet()">⬇️ CSV</button>
           <button class="btn" onclick="printPart('ps')">🖨️ បោះពុម្ព</button>
         </div>
-        </details>
       </div>
 
       <div class="card">
@@ -401,12 +407,14 @@ async function onStaff() {
   const st = await stateOf(id);
   cur = { open: await shiftOf(st.open), last: await shiftOf(st.last) };
   renderToday();
+  loadMySheet();
 }
 
 function renderToday() {
   const btn = $('punchBtn'), id = $('staff').value;
   $('todayCard').style.display = id ? '' : 'none';
   $('autoCard').style.display = id ? '' : 'none';
+  $('myCard').style.display = id ? '' : 'none';
   const o = cur.open, l = cur.last;
   if (o) {
     $('cardTitle').textContent = '🟢 កំពុងក្នុងវេន';
@@ -644,6 +652,11 @@ function exportCsv() {
 }
 
 /* ===== តារាងវត្តមានប្រចាំខែ តាមបុគ្គលិក ===== */
+async function loadMySheet() {
+  const id = $('staff').value; if (!id || !db) return;
+  if (!$('myMonth').value) $('myMonth').value = ymd(now()).slice(0, 7);
+  try { await buildSheet(id, $('myMonth').value, $('mySheet'), false); } catch (e) { $('mySheet').innerHTML = '<p class="muted">មិនអាចផ្ទុកបាន</p>'; }
+}
 const DSHORT = ['អាទិត្យ','ចន្ទ','អង្គារ','ពុធ','ព្រហស្បតិ៍','សុក្រ','សៅរ៍'];
 const hhmm = h => { const m = Math.max(0, Math.round(Number(h) * 60)); return `${p2(Math.floor(m / 60))}h${p2(m % 60)}`; };   // 23h49
 const LATE_AFTER = 7 * 60;   // ពណ៌ក្រហម បើចូលក្រោយ 07:00 (សម្រាប់មើលតែប៉ុណ្ណោះ)
@@ -662,7 +675,7 @@ function calcSheet(list, m0, nd) {
   }
   return { rows, tot, cnt, mor, nig };
 }
-function printPart(c) { if (c === 'ps') $('sheetBox').open = true; document.body.classList.add(c); window.print(); setTimeout(() => document.body.classList.remove(c), 500); }
+function printPart(c) { document.body.classList.add(c); window.print(); setTimeout(() => document.body.classList.remove(c), 500); }
 function fillSheetStaff() {
   const sel = $('tsStaff'), keep = sel.value;
   sel.innerHTML = '<option value="">— ជ្រើសបុគ្គលិក —</option>' + Object.entries(staff).sort((a, b) => a[1].name.localeCompare(b[1].name))
@@ -671,24 +684,30 @@ function fillSheetStaff() {
 }
 async function loadSheet() {
   const id = $('tsStaff').value, ym = $('tsMonth').value;
-  if (!adminOk || !id || !ym || !$('sheetBox').open) return;
+  if (!adminOk || !id || !ym) return;
+  sheet = await buildSheet(id, ym, $('sheetWrap'), true);
+  const [y, m] = ym.split('-').map(Number);
+  $('sheetTitle').textContent = `ឈ្មោះ៖ ${staff[id].name} · ខែ${MONTHS[m - 1]} ឆ្នាំ${kh(y)}`;
+}
+/* គូរតារាងវត្តមានប្រចាំខែរបស់បុគ្គលិកម្នាក់ ទៅក្នុង el */
+async function buildSheet(id, ym, el, withSign) {
   const [y, m] = ym.split('-').map(Number), nd = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const m0 = dayStart(ym + '-01'), m1 = m0 + nd * 864e5;
   const q = await db.collection('shifts').where('staffId', '==', id).get();
   const list = []; q.forEach(c => { const v = c.data(); if (!v.deleted && v.inTs < m1 && endOf(v) >= m0 - 864e5) list.push(v); });
   list.sort((a, b) => a.inTs - b.inTs);
   const { rows, tot, cnt, mor, nig } = calcSheet(list, m0, nd);
-  sheet = { id, ym, name: staff[id].name, rows, tot, cnt };
-  $('sheetTitle').textContent = `ឈ្មោះ៖ ${staff[id].name} · ខែ${MONTHS[m - 1]} ឆ្នាំ${kh(y)}`;
   const cellIn = v => { const late = (pp(v.inTs).getUTCHours() * 60 + pp(v.inTs).getUTCMinutes()) > LATE_AFTER; return `<span class="tin ${late ? 'late' : ''}">${hm(v.inTs)}</span>`; };
   const cellOut = v => v.outTs ? `<span class="tout">${hm(v.outTs)}</span>` + (ymd(v.outTs) !== ymd(v.inTs) ? ` <span class="muted" style="font-size:11px">${p2(pp(v.outTs).getUTCDate())}/${p2(pp(v.outTs).getUTCMonth() + 1)}</span>` : '') : (v.forgot ? '⚠️' : '<span class="muted">កំពុងធ្វើ</span>');
   const cellH = v => v.outTs ? hhmm((v.outTs - v.inTs) / 36e5) : '';
   const lines = (r, f) => r.ins.map(f).join('<br>');
-  $('sheetWrap').innerHTML = `<table class="ts"><thead><tr><th>ថ្ងៃ</th><th>ព្រឹក</th><th>យប់</th><th>ម៉ោងចូល</th><th>ម៉ោងចេញ</th><th>ចំនួនម៉ោង</th><th>ហត្ថលេខា</th><th>ផ្សេងៗ</th></tr></thead><tbody>` +
-    rows.map(r => `<tr class="${r.wd === 0 || r.wd === 6 ? 'we' : ''}"><td class="d"><b>${pp(r.d0).getUTCDate()}/${m}</b>${DSHORT[r.wd]}</td>` +
+  const today = ymd(now());
+  el.innerHTML = `<table class="ts"><thead><tr><th>ថ្ងៃ</th><th>ព្រឹក</th><th>យប់</th><th>ម៉ោងចូល</th><th>ម៉ោងចេញ</th><th>ចំនួនម៉ោង</th>${withSign ? '<th>ហត្ថលេខា</th>' : ''}<th>ផ្សេងៗ</th></tr></thead><tbody>` +
+    rows.map(r => `<tr class="${r.wd === 0 || r.wd === 6 ? 'we' : ''}"${ymd(r.d0) === today ? ' style="outline:2px solid #2563eb"' : ''}><td class="d"><b>${pp(r.d0).getUTCDate()}/${m}</b>${DSHORT[r.wd]}</td>` +
       `<td><span class="tk ${r.am ? 'on' : ''}">${r.am ? '✓' : ''}</span></td><td><span class="tk ${r.pm ? 'on' : ''}">${r.pm ? '✓' : ''}</span></td>` +
-      `<td>${lines(r, cellIn)}</td><td>${lines(r, cellOut)}</td><td class="hr">${lines(r, cellH)}</td><td style="min-width:70px"></td><td style="font-size:11px">${lines(r, noteOf)}</td></tr>`).join('') +
-    `</tbody><tfoot><tr><td>សរុប</td><td style="text-align:center">${mor}</td><td style="text-align:center">${nig}</td><td colspan="2">${cnt} ដង</td><td>${hhmm(tot)}</td><td colspan="2"></td></tr></tfoot></table>`;
+      `<td>${lines(r, cellIn)}</td><td>${lines(r, cellOut)}</td><td class="hr">${lines(r, cellH)}</td>${withSign ? '<td style="min-width:70px"></td>' : ''}<td style="font-size:11px">${lines(r, noteOf)}</td></tr>`).join('') +
+    `</tbody><tfoot><tr><td>សរុប</td><td style="text-align:center">${mor}</td><td style="text-align:center">${nig}</td><td colspan="2">${cnt} ដង</td><td>${hhmm(tot)}</td><td colspan="${withSign ? 2 : 1}"></td></tr></tfoot></table>`;
+  return { id, ym, name: staff[id] ? staff[id].name : '', rows, tot, cnt };
 }
 function exportSheet() {
   if (!sheet) return;

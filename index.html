@@ -99,6 +99,8 @@
   .tabs{max-width:760px;margin:12px auto 0;display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
   .tabs::-webkit-scrollbar{display:none}
   .tabs button{flex-shrink:0;border:1px solid var(--line);background:#fff;color:#334155;border-radius:999px;padding:9px 14px;font-size:14px;font-weight:600;transition:.15s}
+  .bcard{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px;background:#f8fafc}
+  .bcard .bh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
   .tabs button.on{background:linear-gradient(135deg,var(--blue),var(--indigo));color:#fff;border-color:transparent;box-shadow:0 4px 12px rgba(37,99,235,.25)}
   #admin .wrap{max-width:760px;margin:16px auto 0;padding:0 14px}
   .pane{display:none}.pane.on{display:block;animation:fade .2s}
@@ -261,6 +263,7 @@
       <button data-tab="staff" onclick="showTab('staff')">👤 បុគ្គលិក</button>
       <button data-tab="set" onclick="showTab('set')">🔧 ការកំណត់</button>
     </nav>
+    <div id="brBar" style="display:none;max-width:760px;margin:0 auto;padding:0 0 10px"><select id="brFilter" onchange="ls.set('att_br', this.value); refreshAll()" style="padding:9px 36px 9px 12px;font-size:14px;border-radius:999px;background-color:#fff"></select></div>
   </div>
   <div class="wrap">
     <div class="card login" id="adminLogin">
@@ -336,11 +339,14 @@
       <!-- 🔧 ការកំណត់ -->
       <div class="pane" data-pane="set">
         <div class="card">
-          <h3>📶 WiFi កន្លែងធ្វើការ</h3>
-          <p class="muted">IP របស់ឧបករណ៍នេះ៖ <b id="curIp">-</b></p>
-          <p class="muted" style="margin:6px 0 12px">ភ្ជាប់ WiFi កន្លែងធ្វើការ (បិទ Mobile Data) រួចចុច៖</p>
-          <button class="btn green block" onclick="addIp()">📶 អនុញ្ញាត WiFi ដែលកំពុងភ្ជាប់</button>
-          <div id="ipList" style="margin-top:12px"></div>
+          <h3>🏢 សាខា និង WiFi</h3>
+          <p class="muted">IP របស់ឧបករណ៍នេះ៖ <b id="curIp">-</b> <span id="curBr"></span></p>
+          <p class="muted" style="margin:6px 0 12px">ទៅដល់សាខា → ភ្ជាប់ WiFi សាខានោះ (បិទ Mobile Data) → ចុច «📶 ភ្ជាប់ WiFi នេះ» នៅលើសាខា។</p>
+          <div id="brList"></div>
+          <div class="grid2" style="margin-top:12px">
+            <input id="newBr" placeholder="ឈ្មោះសាខាថ្មី ឧ. សាខាទួលគោក">
+            <button class="btn green" onclick="addBranch()">➕ បន្ថែមសាខា</button>
+          </div>
         </div>
         <div class="card">
           <h3>🔐 សុវត្ថិភាព</h3>
@@ -421,7 +427,7 @@ const fh = h => (Math.round(h * 100) / 100).toFixed(2);                     // �
 const dur = h => { const m = Math.max(0, Math.round(Number(h) * 60)), H = Math.floor(m / 60), M = m % 60;   // ៣ម៉ោង ៤៧នាទី
   return kh(H ? `${H}ម៉ោង` + (M ? ` ${M}នាទី` : '') : `${M}នាទី`); };
 const hcsv = h => { const m = Math.round(Number(h) * 60); return `${Math.floor(m / 60)}:${p2(m % 60)}`; };   // 3:47
-const noteOf = v => [v.offsite ? 'ចេញពេលដាច់ WiFi' : '', v.forgot ? '⚠️ ភ្លេចស្កេនចេញ' : '', v.edited ? '✏️ កែដោយ Admin' : ''].filter(Boolean).join(' · ');
+const noteOf = v => [v.branch ? '🏢 ' + v.branch + (v.branchOut && v.branchOut !== v.branch ? ' → ' + v.branchOut : '') : '', v.offsite ? 'ចេញពេលដាច់ WiFi' : '', v.forgot ? '⚠️ ភ្លេចស្កេនចេញ' : '', v.edited ? '✏️ កែដោយ Admin' : ''].filter(Boolean).join(' · ');
 
 async function sha(t) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('scan-in-out:' + t));
@@ -439,7 +445,14 @@ async function getIp() {
   }
   return '';
 }
-const ipList = () => S.allowedIps || [];
+/* ---------- សាខា (branches) ---------- */
+const branches = () => (S.branches && S.branches.length) ? S.branches : (S.allowedIps && S.allowedIps.length ? [{ id: 'b1', name: 'សាខាទី១', ips: S.allowedIps }] : []);
+const ipList = () => branches().flatMap(b => b.ips || []);
+const branchOf = ip => branches().find(b => (b.ips || []).includes(ip)) || null;
+const brName = id => (branches().find(b => b.id === id) || {}).name || '';
+const brFilter = () => (adminOk && $('brFilter') && $('brFilter').value) || '';
+const inBr = v => !brFilter() || (v.branchId || 'b1') === brFilter();
+async function saveBranches(list) { await SET().update({ branches: list, allowedIps: [] }); S.branches = list; S.allowedIps = []; }
 
 /* ---------- Firestore ---------- */
 const SET = () => db.collection('settings').doc('main');
@@ -481,7 +494,7 @@ async function init() {
     const ips = ipList();
     ipOk = !!myIp && ips.includes(myIp);
     if (!ips.length) setNet('bad', 'មិនទាន់ចុះឈ្មោះ WiFi កន្លែងធ្វើការ', 'អ្នកគ្រប់គ្រងត្រូវចុច ⚙️ ដើម្បីអនុញ្ញាត WiFi');
-    else if (ipOk) setNet('ok', 'បានភ្ជាប់ WiFi កន្លែងធ្វើការ', 'អាចស្កេនបាន · IP ' + myIp);
+    else if (ipOk) setNet('ok', 'បានភ្ជាប់ WiFi · 🏢 ' + (branchOf(myIp) || {}).name, 'អាចស្កេនបាន · IP ' + myIp);
     else setNet('bad', 'មិនមែន WiFi កន្លែងធ្វើការ', 'សូមភ្ជាប់ WiFi កន្លែងធ្វើការ និងបិទ Mobile Data · IP ' + (myIp || '?'));
 
     const act = Object.entries(staff).filter(([, v]) => v.active !== false).sort((a, b) => a[1].name.localeCompare(b[1].name));
@@ -585,7 +598,7 @@ async function doPunch(id, st, mode, src) {
     const ok = await db.runTransaction(async tx => {        // ការពារស្កេនជាន់
       const cs = await tx.get(STATE(id));
       if (cs.exists && cs.data().open) return false;
-      tx.set(ref, { staffId: id, name: st.name, inTs: t, inDate: ymd(t), ipIn: myIp, device: (src === 'shortcut' ? 'Shortcut ' : '') + device });
+      tx.set(ref, { staffId: id, name: st.name, inTs: t, inDate: ymd(t), ipIn: myIp, branchId: (branchOf(myIp) || {}).id || '', branch: (branchOf(myIp) || {}).name || '', device: (src === 'shortcut' ? 'Shortcut ' : '') + device });
       tx.set(STATE(id), { open: ref.id, last: ref.id }, { merge: true });
       return true;
     });
@@ -602,7 +615,7 @@ async function doPunch(id, st, mode, src) {
 
   const hours = (gapMin / 60).toFixed(2);
   const b2 = db.batch();
-  b2.update(db.collection('shifts').doc(open.key), { outTs: t, hours, offsite, ipOut: myIp });
+  b2.update(db.collection('shifts').doc(open.key), { outTs: t, hours, offsite, ipOut: myIp, branchOut: (branchOf(myIp) || {}).name || '' });
   b2.set(STATE(id), { open: null }, { merge: true });
   await b2.commit();
   return { type: 'out', msg: `${st.name}\nចូល ${sdl(open.inTs)} → ចេញ ${sdl(t)}\nធ្វើការសរុប ${dur(hours)}` + (offsite ? '\n(ចេញពេលដាច់ WiFi)' : '') };
@@ -636,6 +649,7 @@ async function adminLogin() {
   if (s.adminPinHash !== await sha(en($('adminPin').value))) return toast('❌', 'មិនអាចចូល', 'PIN អ្នកគ្រប់គ្រងមិនត្រឹមត្រូវ');
   adminOk = true; S = { ...DEF, ...s, maxShiftH: DEF.maxShiftH, restH: DEF.restH, minGapMin: DEF.minGapMin };
   $('adminLogin').style.display = 'none'; $('adminBody').style.display = ''; $('tabs').style.display = ''; showTab(ls.get('att_tab') || 'day');
+  fillBrFilter();
   $('setOff').value = S.allowOutOffsite === false ? '0' : '1';
   loadReport(); loadMonth(); fillSheetStaff();
 }
@@ -649,10 +663,10 @@ async function loadReport() {
   ]);
   S = { ...DEF, ...(setSnap.data() || {}), maxShiftH: DEF.maxShiftH, restH: DEF.restH, minGapMin: DEF.minGapMin };
   const rows = [];
-  shSnap.forEach(c => { const v = { key: c.id, ...c.data() }; if (v.deleted) return; const end = v.outTs || (v.forgot ? v.inTs : now()); if (v.inTs < d1 && end >= d0) rows.push(v); });
+  shSnap.forEach(c => { const v = { key: c.id, ...c.data() }; if (v.deleted || !inBr(v)) return; const end = v.outTs || (v.forgot ? v.inTs : now()); if (v.inTs < d1 && end >= d0) rows.push(v); });
   rows.sort((a, b) => a.inTs - b.inTs);
   const seen = rows.map(r => r.staffId);
-  const noShift = Object.entries(staff).filter(([id, v]) => v.active !== false && !seen.includes(id)).map(([, v]) => v.name);
+  const noShift = brFilter() ? [] : Object.entries(staff).filter(([id, v]) => v.active !== false && !seen.includes(id)).map(([, v]) => v.name);
   report = { date, d0, d1, rows, noShift };
   $('sIn').textContent = kh(rows.filter(r => !r.outTs && !r.forgot).length);
   $('sHrs').textContent = dur(rows.reduce((t, r) => t + overlapH(r, d0, d1), 0));
@@ -663,21 +677,59 @@ async function loadReport() {
   $('absList').textContent = noShift.length ? '⚪ មិនបានមកថ្ងៃនេះ៖ ' + noShift.join(', ') : '';
   myIp = await getIp();
   $('curIp').textContent = myIp || '?';
-  const ips = ipList();
-  $('ipList').innerHTML = ips.length ? ips.map(ip => `<span class="chip">📶 ${ip} ${ip === myIp ? '(ឧបករណ៍នេះ)' : ''}<button onclick="removeIp('${ip}')">✕</button></span>`).join('') : '<span class="muted">មិនទាន់មាន WiFi ដែលអនុញ្ញាត</span>';
+  renderBranches();
   $('staffList').innerHTML = (Object.keys(staff).length ? '' : '<span class="muted">មិនទាន់មានបុគ្គលិក</span>') + Object.entries(staff).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, v]) =>
     `<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 4px;border-bottom:1px solid var(--line);${v.active === false ? 'opacity:.5' : ''}"><span>👤 <b>${v.name}</b>${v.active === false ? ' <span class="tag late">បិទ</span>' : ''}</span><button class="btn ${v.active === false ? 'green' : 'gray'}" style="padding:8px 12px" onclick="toggleStaff('${id}')">${v.active === false ? '↺ បើកវិញ' : '⏸ បិទ'}</button></div>`).join('');
 }
 
-async function addIp() {
+function fillBrFilter() {
+  const sel = $('brFilter'), keep = sel.value || ls.get('att_br') || '';
+  const bs = branches();
+  $('brBar').style.display = bs.length > 1 ? '' : 'none';
+  sel.innerHTML = '<option value="">🏢 សាខាទាំងអស់</option>' + bs.map(b => `<option value="${b.id}">🏢 ${b.name}</option>`).join('');
+  sel.value = bs.some(b => b.id === keep) ? keep : '';
+}
+function refreshAll() { loadReport(); loadMonth(); loadSheet(); }
+function renderBranches() {
+  const bs = branches(), mine = branchOf(myIp);
+  $('curBr').textContent = mine ? '· 🏢 ' + mine.name : (myIp ? '· មិនទាន់ចុះឈ្មោះ' : '');
+  $('brList').innerHTML = bs.length ? bs.map(b => `<div class="bcard">
+      <div class="bh"><b>🏢 ${b.name}</b><span style="display:flex;gap:6px"><button class="ib" title="ប្តូរឈ្មោះ" onclick="renameBranch('${b.id}')">✏️</button><button class="ib red" title="លុបសាខា" onclick="delBranch('${b.id}')">🗑️</button></span></div>
+      <div>${(b.ips || []).map(ip => `<span class="chip">📶 ${ip}${ip === myIp ? ' <span class="tag">ឧបករណ៍នេះ</span>' : ''}<button onclick="removeIp('${b.id}','${ip}')">✕</button></span>`).join('') || '<span class="muted">មិនទាន់មាន WiFi</span>'}</div>
+      <button class="btn green" style="margin-top:10px;padding:9px 14px" onclick="addIp('${b.id}')">📶 ភ្ជាប់ WiFi នេះទៅ «${b.name}»</button>
+    </div>`).join('') : '<p class="muted">មិនទាន់មានសាខា — បន្ថែមខាងក្រោម</p>';
+  fillBrFilter();
+}
+async function addBranch() {
+  const name = $('newBr').value.trim(); if (!name) return toast('⚠️', 'ខ្វះព័ត៌មាន', 'សូមវាយឈ្មោះសាខា');
+  const list = branches().map(b => ({ ...b }));
+  list.push({ id: 'b' + Date.now().toString(36), name, ips: [] });
+  await saveBranches(list); $('newBr').value = '';
+  toast('✅', 'បានបន្ថែមសាខា', name + '\nឥឡូវភ្ជាប់ WiFi សាខានេះ ហើយចុច «📶 ភ្ជាប់ WiFi នេះ»'); renderBranches();
+}
+async function renameBranch(id) {
+  const b = branches().find(x => x.id === id); const name = prompt('ឈ្មោះសាខាថ្មី', b.name); if (!name || !name.trim()) return;
+  await saveBranches(branches().map(x => x.id === id ? { ...x, name: name.trim() } : x)); renderBranches(); refreshAll();
+}
+async function delBranch(id) {
+  const b = branches().find(x => x.id === id);
+  if (!confirm(`លុបសាខា «${b.name}»?\nWiFi របស់សាខានេះនឹងលែងស្កេនបាន (ទិន្នន័យចាស់នៅដដែល)`)) return;
+  await saveBranches(branches().filter(x => x.id !== id)); renderBranches(); refreshAll();
+}
+async function addIp(id) {
   myIp = await getIp();
   if (!myIp) return toast('❌', 'រកមិនឃើញ IP', '');
-  if (ipList().includes(myIp)) return toast('ℹ️', 'មានរួចហើយ', myIp);
-  if (!confirm('អនុញ្ញាត IP ' + myIp + ' ជា WiFi កន្លែងធ្វើការ?')) return;
-  await SET().update({ allowedIps: firebase.firestore.FieldValue.arrayUnion(myIp) });
-  toast('✅', 'រួចរាល់', 'បានចុះឈ្មោះ WiFi នេះ (' + myIp + ')'); loadReport();
+  const other = branchOf(myIp);
+  if (other) return toast('ℹ️', 'មានរួចហើយ', `IP ${myIp} ជារបស់ «${other.name}» រួចហើយ`);
+  const b = branches().find(x => x.id === id);
+  if (!confirm(`ភ្ជាប់ WiFi (IP ${myIp}) ទៅសាខា «${b.name}»?`)) return;
+  await saveBranches(branches().map(x => x.id === id ? { ...x, ips: [...(x.ips || []), myIp] } : x));
+  toast('✅', 'រួចរាល់', `WiFi នេះជារបស់ «${b.name}»`); renderBranches();
 }
-async function removeIp(ip) { if (!confirm('លុប IP ' + ip + '?')) return; await SET().update({ allowedIps: firebase.firestore.FieldValue.arrayRemove(ip) }); loadReport(); }
+async function removeIp(id, ip) {
+  if (!confirm('លុប WiFi ' + ip + '?')) return;
+  await saveBranches(branches().map(x => x.id === id ? { ...x, ips: (x.ips || []).filter(i => i !== ip) } : x)); renderBranches();
+}
 
 async function addStaff() {
   const name = $('newName').value.trim(), pin = en($('newPin').value);
@@ -828,7 +880,7 @@ async function buildSheet(id, ym, el, withSign) {
   const [y, m] = ym.split('-').map(Number), nd = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const m0 = dayStart(ym + '-01'), m1 = m0 + nd * 864e5;
   const q = await db.collection('shifts').where('staffId', '==', id).get();
-  const list = []; q.forEach(c => { const v = c.data(); if (!v.deleted && v.inTs < m1 && endOf(v) >= m0 - 864e5) list.push(v); });
+  const list = []; q.forEach(c => { const v = c.data(); if (!v.deleted && inBr(v) && v.inTs < m1 && endOf(v) >= m0 - 864e5) list.push(v); });
   list.sort((a, b) => a.inTs - b.inTs);
   const { rows, tot, cnt, mor, nig } = calcSheet(list, m0, nd);
   const cellIn = v => { if (v.autoIn) return `<span class="tin" title="បន្តពីថ្ងៃមុន">${hm(v.inTs)}</span>`; const late = (pp(v.inTs).getUTCHours() * 60 + pp(v.inTs).getUTCMinutes()) > LATE_AFTER; return `<span class="tin ${late ? 'late' : ''}">${hm(v.inTs)}</span>`; };
@@ -863,8 +915,8 @@ async function loadMonth() {
   const m0 = dayStart(ym + '-01'), m1 = m0 + nd * 864e5;
   const q = await db.collection('shifts').where('inTs', '>=', m0 - Number(S.maxShiftH || 168) * 36e5).where('inTs', '<', m1).get();
   const by = {};
-  Object.entries(staff).forEach(([id, v]) => { if (v.active !== false) by[id] = { name: v.name, list: [] }; });
-  q.forEach(c => { const v = c.data(); if (v.deleted || endOf(v) < m0 - 864e5) return; (by[v.staffId] || (by[v.staffId] = { name: v.name, list: [] })).list.push(v); });
+  if (!brFilter()) Object.entries(staff).forEach(([id, v]) => { if (v.active !== false) by[id] = { name: v.name, list: [] }; });
+  q.forEach(c => { const v = c.data(); if (v.deleted || !inBr(v) || endOf(v) < m0 - 864e5) return; (by[v.staffId] || (by[v.staffId] = { name: v.name, list: [] })).list.push(v); });
   const list = Object.values(by).map(p => ({ name: p.name, ...calcSheet(p.list.sort((a, b) => a.inTs - b.inTs), m0, nd) })).sort((a, b) => a.name.localeCompare(b.name));
   month = { ym, nd, list };
   $('monBody').innerHTML = list.map(p => `<tr><td>${p.name}</td><td>${kh(p.mor)}</td><td>${kh(p.nig)}</td><td>${kh(p.cnt)}</td><td><b>${dur(p.tot)}</b></td></tr>`).join('') || '<tr><td colspan="5" class="muted">គ្មានទិន្នន័យ</td></tr>';

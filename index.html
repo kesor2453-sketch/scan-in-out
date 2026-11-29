@@ -662,15 +662,33 @@ const hhmm = h => { const m = Math.max(0, Math.round(Number(h) * 60)); return `$
 const LATE_AFTER = 7 * 60;   // ពណ៌ក្រហម បើចូលក្រោយ 07:00 (សម្រាប់មើលតែប៉ុណ្ណោះ)
 let sheet = null;
 /* គណនាដូចគ្នាសម្រាប់តារាងបុគ្គលិក និងសរុបប្រចាំខែ៖ ម៉ោងនៃវេនទាំងមូល ដាក់នៅថ្ងៃដែលស្កេនចូល */
+/* បំបែកវេនឆ្លងថ្ងៃ នៅម៉ោង 07:00 (ចេញ 07:00 / ចូល 07:00 អូតូ)
+   បំបែកតែពេលនៅធ្វើការបន្តលើស ២ ម៉ោងក្រោយ 07:00 (ចេញ 08:04 មិនបំបែកទេ) */
+const SPLIT_AT = 7 * 60, SPLIT_MIN_H = 2;
+function segments(v) {
+  const end = v.outTs || (v.forgot ? v.inTs : now()), segs = [];
+  let start = v.inTs;
+  const d = pp(start); let B = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - 7 * 36e5 + SPLIT_AT * 60000;
+  while (B <= start) B += 864e5;
+  for (; B < end; B += 864e5) {
+    if (B - start >= SPLIT_MIN_H * 36e5 && end - B >= SPLIT_MIN_H * 36e5) {
+      segs.push({ ...v, inTs: start, outTs: B, autoIn: start !== v.inTs, autoOut: true, forgot: false, offsite: false });
+      start = B;
+    }
+  }
+  segs.push({ ...v, inTs: start, autoIn: start !== v.inTs, autoOut: false });
+  return segs;
+}
 function calcSheet(list, m0, nd) {
   const rows = []; let tot = 0, cnt = 0, mor = 0, nig = 0;
+  const segs = list.flatMap(segments);
   for (let i = 0; i < nd; i++) {
     const d0 = m0 + i * 864e5, wd = pp(d0).getUTCDay();
     const am = list.some(v => overlapH(v, d0 + 7 * 36e5, d0 + 19 * 36e5) >= 2);
     const pm = list.some(v => overlapH(v, d0 + 19 * 36e5, d0 + 31 * 36e5) >= 2);
-    const ins = list.filter(v => v.inTs >= d0 && v.inTs < d0 + 864e5);
+    const ins = segs.filter(v => v.inTs >= d0 && v.inTs < d0 + 864e5);
     const h = ins.reduce((t, v) => t + (v.outTs ? (v.outTs - v.inTs) / 36e5 : 0), 0);
-    cnt += ins.length; tot += h; if (am) mor++; if (pm) nig++;
+    cnt += ins.filter(v => !v.autoIn).length; tot += h; if (am) mor++; if (pm) nig++;
     rows.push({ d0, wd, am, pm, ins, h });
   }
   return { rows, tot, cnt, mor, nig };
@@ -697,8 +715,8 @@ async function buildSheet(id, ym, el, withSign) {
   const list = []; q.forEach(c => { const v = c.data(); if (!v.deleted && v.inTs < m1 && endOf(v) >= m0 - 864e5) list.push(v); });
   list.sort((a, b) => a.inTs - b.inTs);
   const { rows, tot, cnt, mor, nig } = calcSheet(list, m0, nd);
-  const cellIn = v => { const late = (pp(v.inTs).getUTCHours() * 60 + pp(v.inTs).getUTCMinutes()) > LATE_AFTER; return `<span class="tin ${late ? 'late' : ''}">${hm(v.inTs)}</span>`; };
-  const cellOut = v => v.outTs ? `<span class="tout">${hm(v.outTs)}</span>` + (ymd(v.outTs) !== ymd(v.inTs) ? ` <span class="muted" style="font-size:11px">${p2(pp(v.outTs).getUTCDate())}/${p2(pp(v.outTs).getUTCMonth() + 1)}</span>` : '') : (v.forgot ? '⚠️' : '<span class="muted">កំពុងធ្វើ</span>');
+  const cellIn = v => { if (v.autoIn) return `<span class="tin" title="បន្តពីថ្ងៃមុន">${hm(v.inTs)}</span>`; const late = (pp(v.inTs).getUTCHours() * 60 + pp(v.inTs).getUTCMinutes()) > LATE_AFTER; return `<span class="tin ${late ? 'late' : ''}">${hm(v.inTs)}</span>`; };
+  const cellOut = v => v.autoOut ? `<span class="tout" title="បន្តថ្ងៃក្រោយ">${hm(v.outTs)}</span>` : v.outTs ? `<span class="tout">${hm(v.outTs)}</span>` + (ymd(v.outTs) !== ymd(v.inTs) ? ` <span class="muted" style="font-size:11px">${p2(pp(v.outTs).getUTCDate())}/${p2(pp(v.outTs).getUTCMonth() + 1)}</span>` : '') : (v.forgot ? '⚠️' : '<span class="muted">កំពុងធ្វើ</span>');
   const cellH = v => v.outTs ? hhmm((v.outTs - v.inTs) / 36e5) : '';
   const lines = (r, f) => r.ins.map(f).join('<br>');
   const today = ymd(now());

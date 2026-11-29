@@ -316,7 +316,7 @@
             <input type="month" id="repMonth" onchange="loadMonth()">
             <button class="btn gray" onclick="exportMonth()">⬇️ CSV តាមថ្ងៃ</button>
           </div>
-          <div class="scroll"><table><thead><tr><th>ឈ្មោះ</th><th>ព្រឹក</th><th>យប់</th><th>ចំនួនដង</th><th>ម៉ោងសរុប</th></tr></thead><tbody id="monBody"></tbody></table></div>
+          <div class="scroll"><table><thead><tr><th>ឈ្មោះ</th><th>សាខា</th><th>ព្រឹក</th><th>យប់</th><th>ចំនួនដង</th><th>ម៉ោងសរុប</th></tr></thead><tbody id="monBody"></tbody></table></div>
         </div>
       </div>
 
@@ -427,7 +427,10 @@ const fh = h => (Math.round(h * 100) / 100).toFixed(2);                     // �
 const dur = h => { const m = Math.max(0, Math.round(Number(h) * 60)), H = Math.floor(m / 60), M = m % 60;   // ៣ម៉ោង ៤៧នាទី
   return kh(H ? `${H}ម៉ោង` + (M ? ` ${M}នាទី` : '') : `${M}នាទី`); };
 const hcsv = h => { const m = Math.round(Number(h) * 60); return `${Math.floor(m / 60)}:${p2(m % 60)}`; };   // 3:47
-const noteOf = v => [v.branch ? '🏢 ' + v.branch + (v.branchOut && v.branchOut !== v.branch ? ' → ' + v.branchOut : '') : '', v.offsite ? 'ចេញពេលដាច់ WiFi' : '', v.forgot ? '⚠️ ភ្លេចស្កេនចេញ' : '', v.edited ? '✏️ កែដោយ Admin' : ''].filter(Boolean).join(' · ');
+const brKey = v => v.branchId || 'b1';
+const brLabel = v => v.branch || brName(brKey(v)) || 'សាខាទី១';
+const brTxt = v => brLabel(v) + (v.branchOut && v.branchOut !== brLabel(v) ? ' → ' + v.branchOut : '');
+const noteOf = v => [v.offsite ? 'ចេញពេលដាច់ WiFi' : '', v.forgot ? '⚠️ ភ្លេចស្កេនចេញ' : '', v.edited ? '✏️ កែដោយ Admin' : ''].filter(Boolean).join(' · ');
 
 async function sha(t) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('scan-in-out:' + t));
@@ -673,7 +676,7 @@ async function loadReport() {
   $('sAbs').textContent = kh(noShift.length);
   const cin = r => r.inTs >= d0 ? kh(hm(r.inTs)) : `<span class="muted">↩ ${sd(r.inTs)}</span>`;
   const cout = r => r.forgot ? '⚠️' : !r.outTs ? (now() < d1 ? '🟢 កំពុងធ្វើ' : `<span class="muted">↪ បន្ត</span>`) : r.outTs < d1 ? kh(hm(r.outTs)) : `<span class="muted">↪ ${sd(r.outTs)}</span>`;
-  $('repBody').innerHTML = rows.map(r => `<tr><td class="nm"><b>${r.name}</b>${noteOf(r) ? `<br><span class="tag late">${noteOf(r)}</span>` : ''}</td><td data-l="🟢 ចូល">${cin(r)}</td><td data-l="🔴 ចេញ">${cout(r)}</td><td data-l="⏱ ថ្ងៃនេះ"><b>${dur(overlapH(r, d0, d1))}</b></td><td data-l="Σ សរុបវេន">${r.hours ? dur(r.hours) : r.forgot ? '-' : dur((now() - r.inTs) / 36e5) + '…'}</td><td class="act" style="white-space:nowrap"><button class="ib" title="កែ" onclick="editShift('${r.key}')">✏️</button> <button class="ib red" title="លុប" onclick="delShift('${r.key}')">🗑️</button>${!r.outTs && !r.forgot ? ` <button class="ib wide" onclick="forceOut('${r.key}','${r.staffId}')">បិទវេន</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">គ្មានទិន្នន័យ</td></tr>';
+  $('repBody').innerHTML = rows.map(r => `<tr><td class="nm"><b>${r.name}</b>${branches().length > 1 ? ` <span class="tag" style="background:#eef2ff;color:#3730a3">🏢 ${brTxt(r)}</span>` : ''}${noteOf(r) ? `<br><span class="tag late">${noteOf(r)}</span>` : ''}</td><td data-l="🟢 ចូល">${cin(r)}</td><td data-l="🔴 ចេញ">${cout(r)}</td><td data-l="⏱ ថ្ងៃនេះ"><b>${dur(overlapH(r, d0, d1))}</b></td><td data-l="Σ សរុបវេន">${r.hours ? dur(r.hours) : r.forgot ? '-' : dur((now() - r.inTs) / 36e5) + '…'}</td><td class="act" style="white-space:nowrap"><button class="ib" title="កែ" onclick="editShift('${r.key}')">✏️</button> <button class="ib red" title="លុប" onclick="delShift('${r.key}')">🗑️</button>${!r.outTs && !r.forgot ? ` <button class="ib wide" onclick="forceOut('${r.key}','${r.staffId}')">បិទវេន</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">គ្មានទិន្នន័យ</td></tr>';
   $('absList').textContent = noShift.length ? '⚪ មិនបានមកថ្ងៃនេះ៖ ' + noShift.join(', ') : '';
   myIp = await getIp();
   $('curIp').textContent = myIp || '?';
@@ -854,6 +857,12 @@ function calcSheet(list, m0, nd) {
   }
   return { rows, tot, cnt, mor, nig };
 }
+/* សរុបដាច់ដោយឡែកតាមសាខា (មិនបូកចូលគ្នា) */
+function calcByBranch(list, m0, nd) {
+  const g = {};
+  list.forEach(v => { const k = brKey(v); (g[k] || (g[k] = { id: k, name: brLabel(v), list: [] })).list.push(v); });
+  return Object.values(g).map(b => ({ id: b.id, name: b.name, ...calcSheet(b.list, m0, nd) })).sort((a, b) => a.name.localeCompare(b.name, 'km'));
+}
 function printPart(c) { document.body.classList.add(c); window.print(); setTimeout(() => document.body.classList.remove(c), 500); }
 const byName = () => Object.entries(staff).sort((a, b) => a[1].name.localeCompare(b[1].name, 'km'));
 function fillSheetStaff() {   // តម្រៀបតាមអក្សរ · ជ្រើសអូតូ (ចងចាំការជ្រើសចុងក្រោយ)
@@ -883,26 +892,28 @@ async function buildSheet(id, ym, el, withSign) {
   const list = []; q.forEach(c => { const v = c.data(); if (!v.deleted && inBr(v) && v.inTs < m1 && endOf(v) >= m0 - 864e5) list.push(v); });
   list.sort((a, b) => a.inTs - b.inTs);
   const { rows, tot, cnt, mor, nig } = calcSheet(list, m0, nd);
+  const brs = calcByBranch(list, m0, nd), showBr = branches().length > 1 || brs.length > 1;
   const cellIn = v => { if (v.autoIn) return `<span class="tin" title="បន្តពីថ្ងៃមុន">${hm(v.inTs)}</span>`; const late = (pp(v.inTs).getUTCHours() * 60 + pp(v.inTs).getUTCMinutes()) > LATE_AFTER; return `<span class="tin ${late ? 'late' : ''}">${hm(v.inTs)}</span>`; };
   const cellOut = v => v.autoOut ? `<span class="tout" title="បន្តថ្ងៃក្រោយ">${hm(v.outTs)}</span>` : v.outTs ? `<span class="tout">${hm(v.outTs)}</span>` + (ymd(v.outTs) !== ymd(v.inTs) ? ` <span class="muted" style="font-size:11px">${p2(pp(v.outTs).getUTCDate())}/${p2(pp(v.outTs).getUTCMonth() + 1)}</span>` : '') : (v.forgot ? '⚠️' : '<span class="muted">កំពុងធ្វើ</span>');
   const cellH = v => v.outTs ? hhmm((v.outTs - v.inTs) / 36e5) : '';
   const lines = (r, f) => r.ins.map(f).join('<br>');
   const today = ymd(now());
-  el.innerHTML = `<table class="ts"><thead><tr><th>ថ្ងៃ</th><th>ព្រឹក</th><th>យប់</th><th>ម៉ោងចូល</th><th>ម៉ោងចេញ</th><th>ចំនួនម៉ោង</th>${withSign ? '<th>ហត្ថលេខា</th>' : ''}<th>ផ្សេងៗ</th></tr></thead><tbody>` +
+  el.innerHTML = `<table class="ts"><thead><tr><th>ថ្ងៃ</th><th>ព្រឹក</th><th>យប់</th>${showBr ? '<th>សាខា</th>' : ''}<th>ម៉ោងចូល</th><th>ម៉ោងចេញ</th><th>ចំនួនម៉ោង</th>${withSign ? '<th>ហត្ថលេខា</th>' : ''}<th>ផ្សេងៗ</th></tr></thead><tbody>` +
     rows.map(r => `<tr class="${r.wd === 0 || r.wd === 6 ? 'we' : ''}"${ymd(r.d0) === today ? ' style="outline:2px solid #2563eb"' : ''}><td class="d"><b>${pp(r.d0).getUTCDate()}/${m}</b>${DSHORT[r.wd]}</td>` +
       `<td><span class="tk ${r.am ? 'on' : ''}">${r.am ? '✓' : ''}</span></td><td><span class="tk ${r.pm ? 'on' : ''}">${r.pm ? '✓' : ''}</span></td>` +
-      `<td>${lines(r, cellIn)}</td><td>${lines(r, cellOut)}</td><td class="hr">${lines(r, cellH)}</td>${withSign ? '<td style="min-width:70px"></td>' : ''}<td style="font-size:11px">${lines(r, noteOf)}</td></tr>`).join('') +
-    `</tbody><tfoot><tr><td>សរុប</td><td style="text-align:center">${mor}</td><td style="text-align:center">${nig}</td><td colspan="2">${cnt} ដង</td><td>${hhmm(tot)}</td><td colspan="${withSign ? 2 : 1}"></td></tr></tfoot></table>`;
-  return { id, ym, name: staff[id] ? staff[id].name : '', rows, tot, cnt };
+      `${showBr ? `<td style="font-size:12px">${lines(r, brLabel)}</td>` : ''}<td>${lines(r, cellIn)}</td><td>${lines(r, cellOut)}</td><td class="hr">${lines(r, cellH)}</td>${withSign ? '<td style="min-width:70px"></td>' : ''}<td style="font-size:11px">${lines(r, noteOf)}</td></tr>`).join('') +
+    `</tbody><tfoot>` + (showBr ? (brs.length ? brs : [{ name: '-', mor: 0, nig: 0, cnt: 0, tot: 0 }]) : [{ name: '', mor, nig, cnt, tot }]).map(b =>
+      `<tr><td>សរុប${b.name ? '' : ''}</td><td style="text-align:center">${b.mor}</td><td style="text-align:center">${b.nig}</td>${showBr ? `<td>🏢 ${b.name}</td>` : ''}<td colspan="2">${b.cnt} ដង</td><td>${hhmm(b.tot)}</td><td colspan="${withSign ? 2 : 1}"></td></tr>`).join('') + `</tfoot></table>`;
+  return { id, ym, name: staff[id] ? staff[id].name : '', rows, tot, cnt, brs, showBr };
 }
 function exportSheet() {
   if (!sheets.length) return;
   const out = [];
-  sheets.forEach(sheet => { out.push([sheet.name], ['ថ្ងៃ', 'ព្រឹក', 'យប់', 'ម៉ោងចូល', 'ម៉ោងចេញ', 'ចំនួនម៉ោង', 'ផ្សេងៗ'],
-    ...sheet.rows.map(r => [`${pp(r.d0).getUTCDate()}/${pp(r.d0).getUTCMonth() + 1} ${DSHORT[r.wd]}`, r.am ? '✓' : '', r.pm ? '✓' : '',
+  sheets.forEach(sheet => { out.push([sheet.name], ['ថ្ងៃ', 'ព្រឹក', 'យប់', 'សាខា', 'ម៉ោងចូល', 'ម៉ោងចេញ', 'ចំនួនម៉ោង', 'ផ្សេងៗ'],
+    ...sheet.rows.map(r => [`${pp(r.d0).getUTCDate()}/${pp(r.d0).getUTCMonth() + 1} ${DSHORT[r.wd]}`, r.am ? '✓' : '', r.pm ? '✓' : '', r.ins.map(brLabel).join(' / '),
       r.ins.map(v => hm(v.inTs)).join(' / '), r.ins.map(v => v.outTs ? ymd(v.outTs) + ' ' + hm(v.outTs) : '').join(' / '),
       r.ins.map(v => v.outTs ? hhmm((v.outTs - v.inTs) / 36e5) : '').join(' / '), r.ins.map(noteOf).filter(Boolean).join(' / ')]),
-    ['សរុប', '', '', sheet.cnt + ' ដង', '', hhmm(sheet.tot), ''], []); });
+    ...sheet.brs.map(b => ['សរុប', b.mor, b.nig, b.name, b.cnt + ' ដង', '', hhmm(b.tot), '']), []); });
   csvDownload(out, `vattmean_${sheets.length > 1 ? 'all' : sheets[0].name}_${sheets[0].ym}.csv`);
 }
 
@@ -917,14 +928,19 @@ async function loadMonth() {
   const by = {};
   if (!brFilter()) Object.entries(staff).forEach(([id, v]) => { if (v.active !== false) by[id] = { name: v.name, list: [] }; });
   q.forEach(c => { const v = c.data(); if (v.deleted || !inBr(v) || endOf(v) < m0 - 864e5) return; (by[v.staffId] || (by[v.staffId] = { name: v.name, list: [] })).list.push(v); });
-  const list = Object.values(by).map(p => ({ name: p.name, ...calcSheet(p.list.sort((a, b) => a.inTs - b.inTs), m0, nd) })).sort((a, b) => a.name.localeCompare(b.name));
+  const list = [];
+  Object.values(by).sort((a, b) => a.name.localeCompare(b.name, 'km')).forEach(p => {
+    const brs = calcByBranch(p.list.sort((a, b) => a.inTs - b.inTs), m0, nd);
+    if (!brs.length) list.push({ ...calcSheet([], m0, nd), name: p.name, br: '-', first: true, span: 1 });
+    brs.forEach((b, i) => list.push({ ...b, name: p.name, br: b.name, first: i === 0, span: brs.length }));
+  });
   month = { ym, nd, list };
-  $('monBody').innerHTML = list.map(p => `<tr><td>${p.name}</td><td>${kh(p.mor)}</td><td>${kh(p.nig)}</td><td>${kh(p.cnt)}</td><td><b>${dur(p.tot)}</b></td></tr>`).join('') || '<tr><td colspan="5" class="muted">គ្មានទិន្នន័យ</td></tr>';
+  $('monBody').innerHTML = list.map(p => `<tr>${p.first ? `<td rowspan="${p.span}" style="vertical-align:top"><b>${p.name}</b></td>` : ''}<td>🏢 ${p.br}</td><td>${kh(p.mor)}</td><td>${kh(p.nig)}</td><td>${kh(p.cnt)}</td><td><b>${dur(p.tot)}</b></td></tr>`).join('') || '<tr><td colspan="6" class="muted">គ្មានទិន្នន័យ</td></tr>';
 }
 function exportMonth() {
   if (!month) return;
-  const head = ['ឈ្មោះ', ...Array.from({ length: month.nd }, (_, i) => String(i + 1)), 'ព្រឹក', 'យប់', 'ចំនួនដង', 'ម៉ោងសរុប'];
-  csvDownload([head, ...month.list.map(p => [p.name, ...p.rows.map(r => r.h ? hhmm(r.h) : ''), p.mor, p.nig, p.cnt, hhmm(p.tot)])], `vattmean_${month.ym}.csv`);
+  const head = ['ឈ្មោះ', 'សាខា', ...Array.from({ length: month.nd }, (_, i) => String(i + 1)), 'ព្រឹក', 'យប់', 'ចំនួនដង', 'ម៉ោងសរុប'];
+  csvDownload([head, ...month.list.map(p => [p.name, p.br, ...p.rows.map(r => r.h ? hhmm(r.h) : ''), p.mor, p.nig, p.cnt, hhmm(p.tot)])], `vattmean_${month.ym}.csv`);
 }
 
 document.querySelectorAll('input[inputmode=numeric]').forEach(i => i.addEventListener('input', () => { const v = en(i.value); if (v !== i.value) i.value = v; }));

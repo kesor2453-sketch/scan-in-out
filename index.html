@@ -224,11 +224,11 @@
           <li>ជ្រើស <b>WiFi របស់គ្រប់សាខា</b> (អាចធីកច្រើន) → <b>Is Joined</b> → <b>Run Immediately</b> → <b>Create New Shortcut</b></li>
           <li>បន្ថែម <b>Wait</b> 5 seconds → <b>Open URLs</b> → បិទភ្ជាប់លីង «ចូល»</li>
         </ol>
-        <b>B. ស្កេនចេញ ពេលដាច់ WiFi</b>
+        <b>B. ស្កេនចេញអូតូ ពេលដាច់ WiFi</b>
         <ol style="padding-left:20px">
           <li>Automation → <b>+</b> → <b>Wi-Fi</b> → ធីក WiFi គ្រប់សាខា → <b>Is Disconnected</b> → <b>Run Immediately</b></li>
-          <li><b>Choose from Menu</b> → <code>ស្កេនចេញ?</code> → <code>✅ ស្កេនចេញ</code> / <code>❌ ទេ</code></li>
-          <li>ក្រោម ✅ ដាក់ <b>Open URLs</b> → លីង «ចេញ»</li>
+          <li>បន្ថែម <b>Open URLs</b> → លីង «ចេញ» (មិនបាច់ Choose from Menu ទេ)</li>
+          <li>ប្រព័ន្ធកត់ម៉ោងចេញពីទីតាំង។ បើមិនត្រឡប់មកវិញក្នុង <b>៣០ នាទី</b> → ស្កេនចេញអូតូ នៅម៉ោងចេញដំបូង។ បើត្រឡប់មកវិញ (ភ្ជាប់ WiFi) → វេនបន្ត។</li>
         </ol>
         <b>📍 Location</b>
         <p>Settings → Safari → <b>Location</b> → <b>Allow</b> (ឬពេលទំព័រសួរ ចុច <b>Allow</b>) ដើម្បីកុំឲ្យសួររាល់ដង។</p>
@@ -423,7 +423,22 @@ function tick() {
 setInterval(tick, 1000); tick();
 
 /* ម៉ោងនៃវេនមួយ ដែលធ្លាក់ក្នុងចន្លោះ [a, b) */
-const endOf = v => v.outTs || (v.forgot ? v.inTs : now());
+/* ចេញពីទីតាំង + ដាច់ WiFi → កត់ leftAt · បើមិនត្រឡប់មកវិញក្នុង ៣០ នាទី = ស្កេនចេញអូតូ នៅម៉ោង leftAt */
+const LEAVE_MIN = 30;
+const leftDue = v => !v.outTs && !v.forgot && v.leftAt && now() - v.leftAt >= LEAVE_MIN * 60000;
+const persisted = {};
+function eff(v, key) {     // បម្លែងវេនដែលហួស ៣០ នាទី ទៅជាបានស្កេនចេញ (ហើយរក្សាទុកក្នុង DB)
+  if (!leftDue(v)) return v;
+  const hours = ((v.leftAt - v.inTs) / 36e5).toFixed(2);
+  const k = key || v.key;
+  if (k && db && !persisted[k]) {
+    persisted[k] = 1;
+    db.collection('shifts').doc(k).update({ outTs: v.leftAt, hours, autoOut: true }).catch(() => {});
+    STATE(v.staffId).get().then(d => { if (d.exists && d.data().open === k) STATE(v.staffId).set({ open: null }, { merge: true }); }).catch(() => {});
+  }
+  return { ...v, outTs: v.leftAt, hours, autoOut: true };
+}
+const endOf = v => v.outTs || (v.forgot ? v.inTs : (leftDue(v) ? v.leftAt : now()));
 const overlapH = (v, a, b) => Math.max(0, Math.min(endOf(v), b) - Math.max(v.inTs, a)) / 36e5;
 const fh = h => (Math.round(h * 100) / 100).toFixed(2);                     // ទុកក្នុង DB
 const dur = h => { const m = Math.max(0, Math.round(Number(h) * 60)), H = Math.floor(m / 60), M = m % 60;   // ៣ម៉ោង ៤៧នាទី
@@ -432,7 +447,7 @@ const hcsv = h => { const m = Math.round(Number(h) * 60); return `${Math.floor(m
 const brKey = v => v.branchId || 'b1';
 const brLabel = v => v.branch || brName(brKey(v)) || 'សាខាទី១';
 const brTxt = v => brLabel(v) + (v.branchOut && v.branchOut !== brLabel(v) ? ' → ' + v.branchOut : '');
-const noteOf = v => [v.offsite ? 'ចេញពេលដាច់ WiFi' : '', v.forgot ? '⚠️ ភ្លេចស្កេនចេញ' : '', v.edited ? '✏️ កែដោយ Admin' : ''].filter(Boolean).join(' · ');
+const noteOf = v => [v.autoOut ? '🚶 ចេញពីទីតាំង (អូតូ)' : '', !v.outTs && v.leftAt && !leftDue(v) ? '🚶 ចេញពីទីតាំង ' + hm(v.leftAt) : '', v.offsite ? 'ចេញពេលដាច់ WiFi' : '', v.forgot ? '⚠️ ភ្លេចស្កេនចេញ' : '', v.edited ? '✏️ កែដោយ Admin' : ''].filter(Boolean).join(' · ');
 
 async function sha(t) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('scan-in-out:' + t));
@@ -542,13 +557,14 @@ async function init() {
       if (!autoDone && $('pin').value && !busy) {
         autoDone = true;
         if (AUTO === 'out' && cur.open) punch('out', 'shortcut');
+        else if (ipOk && cur.open && cur.open.leftAt) punch('in', AUTO ? 'shortcut' : 'auto');
         else if ((AUTO === 'in' || $('autoIn').checked) && ipOk && !cur.open) punch('in', AUTO ? 'shortcut' : 'auto');
       }
     }
   } catch (e) { setNet('bad', 'មិនអាចភ្ជាប់ Firebase', String(e.message || e)); }
 }
 
-async function shiftOf(key) { if (!key) return null; const s = await db.collection('shifts').doc(key).get(); return s.exists && !s.data().deleted ? { key, ...s.data() } : null; }
+async function shiftOf(key) { if (!key) return null; const s = await db.collection('shifts').doc(key).get(); return s.exists && !s.data().deleted ? eff({ key, ...s.data() }, key) : null; }
 async function stateOf(id) { const s = await STATE(id).get(); return s.exists ? s.data() : {}; }
 
 async function onStaff() {
@@ -557,6 +573,7 @@ async function onStaff() {
   if (!id) return;
   const st = await stateOf(id);
   cur = { open: await shiftOf(st.open), last: await shiftOf(st.last) };
+  if (cur.open && cur.open.outTs) { cur.last = cur.open; cur.open = null; }   // ស្កេនចេញអូតូរួច
   renderToday();
   loadMySheet();
 }
@@ -570,7 +587,7 @@ function renderToday() {
   if (o) {
     $('cardTitle').textContent = '🟢 កំពុងក្នុងវេន';
     $('tIn').textContent = sd(o.inTs); $('tOut').textContent = '--:--';
-    $('tStatus').textContent = `បានធ្វើការ ${dur((now() - o.inTs) / 36e5)}`;
+    $('tStatus').textContent = `បានធ្វើការ ${dur((now() - o.inTs) / 36e5)}` + (o.leftAt ? ` · 🚶 ចេញពីទីតាំង ${kh(hm(o.leftAt))} — នឹងស្កេនចេញអូតូ ${kh(hm(o.leftAt + LEAVE_MIN * 60000))} បើមិនត្រឡប់មកវិញ` : '');
     btn.innerHTML = '<div style="font-size:40px">👋</div>ស្កេនចេញ<div style="font-size:12px;font-weight:500;opacity:.9">បញ្ចប់វេន</div>'; btn.className = 'big out'; btn.disabled = !ipOk;
   } else {
     $('cardTitle').textContent = l ? '📋 វេនចុងក្រោយ' : '📋 វេន';
@@ -601,7 +618,9 @@ async function punch(mode, src) {
       if (navigator.vibrate) navigator.vibrate(120);
       const head = r.type === 'in' ? (src ? '⚡ ស្កេនចូលអូតូជោគជ័យ' : 'ស្កេនចូលជោគជ័យ') : 'ស្កេនចេញជោគជ័យ';
       toast(r.type === 'in' ? '✅' : '👋', head, r.msg);
-    } else if (!quiet) toast('ℹ️', 'ព័ត៌មាន', r.msg);
+    } else if (r.type === 'leave') toast('🚶', 'កត់ម៉ោងចេញពីទីតាំង', r.msg);
+    else if (r.type === 'back') toast('👋', 'ត្រឡប់មកវិញ', r.msg);
+    else if (!quiet) toast('ℹ️', 'ព័ត៌មាន', r.msg);
   } catch (e) { if (!quiet) toast('❌', 'មិនបានកត់ត្រា', String(e.message || e)); }
   busy = false; await onStaff();
 }
@@ -611,6 +630,7 @@ async function doPunch(id, st, mode, src) {
   const notWifi = new Error('❌ មិនមែន WiFi កន្លែងធ្វើការទេ (IP ' + (myIp || '?') + ')។ សូមភ្ជាប់ WiFi កន្លែងធ្វើការ ហើយបិទ Mobile Data / VPN');
   const state = await stateOf(id);
   let open = await shiftOf(state.open);
+  if (open && open.outTs) open = null;      // បានស្កេនចេញអូតូ (ចេញពីទីតាំងលើស ៣០ នាទី)
 
   // វេនបើកយូរពេក → ភ្លេចស្កេនចេញ
   if (open && (t - open.inTs) / 36e5 > Number(S.maxShiftH || 72) && mode !== 'out') {
@@ -642,7 +662,27 @@ async function doPunch(id, st, mode, src) {
   }
 
   /* ===== មានវេនកំពុងបើក ===== */
-  if (mode === 'in') return { type: 'already', msg: st.name + ' កំពុងក្នុងវេន (ចូល ' + sdl(open.inTs) + ')' };
+  if (mode === 'in') {
+    if (open.leftAt && ipOk) {     // ត្រឡប់មកវិញក្នុង ៣០ នាទី → វេនបន្ត
+      await db.collection('shifts').doc(open.key).update({ leftAt: firebase.firestore.FieldValue.delete() });
+      return { type: 'back', msg: `👋 ${st.name} ត្រឡប់មកវិញ · វេនបន្ត` };
+    }
+    return { type: 'already', msg: st.name + ' កំពុងក្នុងវេន (ចូល ' + sdl(open.inTs) + ')' };
+  }
+  /* ===== ដាច់ WiFi (Shortcut) → កត់ម៉ោងចេញពីទីតាំង · ស្កេនចេញអូតូក្រោយ ៣០ នាទី ===== */
+  if (mode === 'out' && src === 'shortcut') {
+    if (S.allowOutOffsite === false && !ipOk) throw notWifi;
+    if (ipOk) return { type: 'none', msg: 'នៅតែភ្ជាប់ WiFi កន្លែងធ្វើការ — មិនកត់ចេញ' };
+    const br = branches().find(b => b.id === (open.branchId || 'b1'));
+    if (br && br.loc) {
+      const p = await getPos().catch(() => null);
+      if (p && distM(p, br.loc) <= Number(br.loc.r || 150) + Math.min(p.acc || 0, 100))
+        return { type: 'none', msg: '📍 នៅក្នុងទីតាំងសាខានៅឡើយ (WiFi ដាច់មួយភ្លែត) — មិនកត់ចេញ' };
+    }
+    if (open.leftAt) return { type: 'none', msg: '🚶 បានកត់ម៉ោងចេញពីទីតាំងរួចហើយ ' + sdl(open.leftAt) };
+    await db.collection('shifts').doc(open.key).update({ leftAt: t, ipOut: myIp });
+    return { type: 'leave', msg: `🚶 ${st.name}\nចេញពីទីតាំង ${sdl(t)}\nបើមិនត្រឡប់មកវិញក្នុង ${kh(LEAVE_MIN)} នាទី នឹងស្កេនចេញអូតូ នៅម៉ោង ${hm(t)}` };
+  }
   const offsite = !ipOk;
   if (offsite && (src !== 'shortcut' || S.allowOutOffsite === false)) throw notWifi;
   const outDist = offsite ? null : await requireLoc(branchOf(myIp)).catch(e => { if (src === 'shortcut') return null; throw e; });
@@ -699,7 +739,7 @@ async function loadReport() {
   ]);
   S = { ...DEF, ...(setSnap.data() || {}), maxShiftH: DEF.maxShiftH, restH: DEF.restH, minGapMin: DEF.minGapMin };
   const rows = [];
-  shSnap.forEach(c => { const v = { key: c.id, ...c.data() }; if (v.deleted || !inBr(v)) return; const end = v.outTs || (v.forgot ? v.inTs : now()); if (v.inTs < d1 && end >= d0) rows.push(v); });
+  shSnap.forEach(c => { const v = eff({ key: c.id, ...c.data() }, c.id); if (v.deleted || !inBr(v)) return; const end = v.outTs || (v.forgot ? v.inTs : now()); if (v.inTs < d1 && end >= d0) rows.push(v); });
   rows.sort((a, b) => a.inTs - b.inTs);
   const seen = rows.map(r => r.staffId);
   const noShift = brFilter() ? [] : Object.entries(staff).filter(([id, v]) => v.active !== false && !seen.includes(id)).map(([, v]) => v.name);
@@ -947,7 +987,7 @@ async function buildSheet(id, ym, el, withSign) {
   const [y, m] = ym.split('-').map(Number), nd = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const m0 = dayStart(ym + '-01'), m1 = m0 + nd * 864e5;
   const q = await db.collection('shifts').where('staffId', '==', id).get();
-  const list = []; q.forEach(c => { const v = c.data(); if (!v.deleted && inBr(v) && v.inTs < m1 && endOf(v) >= m0 - 864e5) list.push(v); });
+  const list = []; q.forEach(c => { const v = eff(c.data(), c.id); if (!v.deleted && inBr(v) && v.inTs < m1 && endOf(v) >= m0 - 864e5) list.push(v); });
   list.sort((a, b) => a.inTs - b.inTs);
   const { rows, tot, cnt, mor, nig } = calcSheet(list, m0, nd);
   const brs = calcByBranch(list, m0, nd), showBr = branches().length > 1 || brs.length > 1;
@@ -985,7 +1025,7 @@ async function loadMonth() {
   const q = await db.collection('shifts').where('inTs', '>=', m0 - Number(S.maxShiftH || 168) * 36e5).where('inTs', '<', m1).get();
   const by = {};
   if (!brFilter()) Object.entries(staff).forEach(([id, v]) => { if (v.active !== false) by[id] = { name: v.name, list: [] }; });
-  q.forEach(c => { const v = c.data(); if (v.deleted || !inBr(v) || endOf(v) < m0 - 864e5) return; (by[v.staffId] || (by[v.staffId] = { name: v.name, list: [] })).list.push(v); });
+  q.forEach(c => { const v = eff(c.data(), c.id); if (v.deleted || !inBr(v) || endOf(v) < m0 - 864e5) return; (by[v.staffId] || (by[v.staffId] = { name: v.name, list: [] })).list.push(v); });
   const list = [];
   Object.values(by).sort((a, b) => a.name.localeCompare(b.name, 'km')).forEach(p => {
     const brs = calcByBranch(p.list.sort((a, b) => a.inTs - b.inTs), m0, nd);

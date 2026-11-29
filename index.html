@@ -209,7 +209,7 @@
           <input type="month" id="repMonth" onchange="loadMonth()">
           <button class="btn gray" onclick="exportMonth()">⬇️ CSV តាមថ្ងៃ</button>
         </div>
-        <div class="scroll"><table><thead><tr><th>ឈ្មោះ</th><th>ចំនួនថ្ងៃ</th><th>ចំនួនដង</th><th>ម៉ោងសរុប</th></tr></thead><tbody id="monBody"></tbody></table></div>
+        <div class="scroll"><table><thead><tr><th>ឈ្មោះ</th><th>ព្រឹក</th><th>យប់</th><th>ចំនួនដង</th><th>ម៉ោងសរុប</th></tr></thead><tbody id="monBody"></tbody></table></div>
       </div>
 
       <div class="card">
@@ -646,6 +646,20 @@ const DSHORT = ['អាទិត្យ','ចន្ទ','អង្គារ','ព
 const hhmm = h => { const m = Math.max(0, Math.round(Number(h) * 60)); return `${p2(Math.floor(m / 60))}h${p2(m % 60)}`; };   // 23h49
 const LATE_AFTER = 7 * 60;   // ពណ៌ក្រហម បើចូលក្រោយ 07:00 (សម្រាប់មើលតែប៉ុណ្ណោះ)
 let sheet = null;
+/* គណនាដូចគ្នាសម្រាប់តារាងបុគ្គលិក និងសរុបប្រចាំខែ៖ ម៉ោងនៃវេនទាំងមូល ដាក់នៅថ្ងៃដែលស្កេនចូល */
+function calcSheet(list, m0, nd) {
+  const rows = []; let tot = 0, cnt = 0, mor = 0, nig = 0;
+  for (let i = 0; i < nd; i++) {
+    const d0 = m0 + i * 864e5, wd = pp(d0).getUTCDay();
+    const am = list.some(v => overlapH(v, d0 + 7 * 36e5, d0 + 19 * 36e5) >= 2);
+    const pm = list.some(v => overlapH(v, d0 + 19 * 36e5, d0 + 31 * 36e5) >= 2);
+    const ins = list.filter(v => v.inTs >= d0 && v.inTs < d0 + 864e5);
+    const h = ins.reduce((t, v) => t + (v.outTs ? (v.outTs - v.inTs) / 36e5 : 0), 0);
+    cnt += ins.length; tot += h; if (am) mor++; if (pm) nig++;
+    rows.push({ d0, wd, am, pm, ins, h });
+  }
+  return { rows, tot, cnt, mor, nig };
+}
 function printPart(c) { document.body.classList.add(c); window.print(); setTimeout(() => document.body.classList.remove(c), 500); }
 function fillSheetStaff() {
   const sel = $('tsStaff'), keep = sel.value;
@@ -661,16 +675,7 @@ async function loadSheet() {
   const q = await db.collection('shifts').where('staffId', '==', id).get();
   const list = []; q.forEach(c => { const v = c.data(); if (!v.deleted && v.inTs < m1 && endOf(v) >= m0 - 864e5) list.push(v); });
   list.sort((a, b) => a.inTs - b.inTs);
-  const rows = []; let tot = 0, cnt = 0, mor = 0, nig = 0;
-  for (let i = 0; i < nd; i++) {
-    const d0 = m0 + i * 864e5, wd = pp(d0).getUTCDay();
-    const am = list.some(v => overlapH(v, d0 + 7 * 36e5, d0 + 19 * 36e5) >= 2);
-    const pm = list.some(v => overlapH(v, d0 + 19 * 36e5, d0 + 31 * 36e5) >= 2);
-    const ins = list.filter(v => v.inTs >= d0 && v.inTs < d0 + 864e5);
-    ins.forEach(v => { cnt++; if (v.outTs) tot += (v.outTs - v.inTs) / 36e5; });
-    if (am) mor++; if (pm) nig++;
-    rows.push({ d0, wd, am, pm, ins });
-  }
+  const { rows, tot, cnt, mor, nig } = calcSheet(list, m0, nd);
   sheet = { id, ym, name: staff[id].name, rows, tot, cnt };
   $('sheetTitle').textContent = `ឈ្មោះ៖ ${staff[id].name} · ខែ${MONTHS[m - 1]} ឆ្នាំ${kh(y)}`;
   const cellIn = v => { const late = (pp(v.inTs).getUTCHours() * 60 + pp(v.inTs).getUTCMinutes()) > LATE_AFTER; return `<span class="tin ${late ? 'late' : ''}">${hm(v.inTs)}</span>`; };
@@ -700,22 +705,17 @@ async function loadMonth() {
   const [y, m] = ym.split('-').map(Number), nd = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const m0 = dayStart(ym + '-01'), m1 = m0 + nd * 864e5;
   const q = await db.collection('shifts').where('inTs', '>=', m0 - Number(S.maxShiftH || 168) * 36e5).where('inTs', '<', m1).get();
-  const per = {};
-  Object.entries(staff).forEach(([id, v]) => { if (v.active !== false) per[id] = { name: v.name, days: Array(nd).fill(0), shifts: 0 }; });
-  q.forEach(c => {
-    const v = c.data(); if (v.deleted || endOf(v) < m0) return;
-    const p = per[v.staffId] || (per[v.staffId] = { name: v.name, days: Array(nd).fill(0), shifts: 0 });
-    if (v.inTs >= m0) p.shifts++;
-    for (let i = 0; i < nd; i++) p.days[i] += overlapH(v, m0 + i * 864e5, m0 + (i + 1) * 864e5);
-  });
-  const list = Object.values(per).sort((a, b) => a.name.localeCompare(b.name));
+  const by = {};
+  Object.entries(staff).forEach(([id, v]) => { if (v.active !== false) by[id] = { name: v.name, list: [] }; });
+  q.forEach(c => { const v = c.data(); if (v.deleted || endOf(v) < m0 - 864e5) return; (by[v.staffId] || (by[v.staffId] = { name: v.name, list: [] })).list.push(v); });
+  const list = Object.values(by).map(p => ({ name: p.name, ...calcSheet(p.list.sort((a, b) => a.inTs - b.inTs), m0, nd) })).sort((a, b) => a.name.localeCompare(b.name));
   month = { ym, nd, list };
-  $('monBody').innerHTML = list.map(p => { const tot = p.days.reduce((a, b) => a + b, 0); return `<tr><td>${p.name}</td><td>${kh(p.days.filter(h => h > 0).length)}</td><td>${kh(p.shifts)}</td><td><b>${dur(tot)}</b></td></tr>`; }).join('') || '<tr><td colspan="4" class="muted">គ្មានទិន្នន័យ</td></tr>';
+  $('monBody').innerHTML = list.map(p => `<tr><td>${p.name}</td><td>${kh(p.mor)}</td><td>${kh(p.nig)}</td><td>${kh(p.cnt)}</td><td><b>${dur(p.tot)}</b></td></tr>`).join('') || '<tr><td colspan="5" class="muted">គ្មានទិន្នន័យ</td></tr>';
 }
 function exportMonth() {
   if (!month) return;
-  const head = ['ឈ្មោះ', ...Array.from({ length: month.nd }, (_, i) => String(i + 1)), 'ចំនួនថ្ងៃ', 'ម៉ោងសរុប'];
-  csvDownload([head, ...month.list.map(p => [p.name, ...p.days.map(h => h ? hcsv(h) : ''), p.days.filter(h => h > 0).length, hcsv(p.days.reduce((a, b) => a + b, 0))])], `vattmean_${month.ym}.csv`);
+  const head = ['ឈ្មោះ', ...Array.from({ length: month.nd }, (_, i) => String(i + 1)), 'ព្រឹក', 'យប់', 'ចំនួនដង', 'ម៉ោងសរុប'];
+  csvDownload([head, ...month.list.map(p => [p.name, ...p.rows.map(r => r.h ? hhmm(r.h) : ''), p.mor, p.nig, p.cnt, hhmm(p.tot)])], `vattmean_${month.ym}.csv`);
 }
 
 document.querySelectorAll('input[inputmode=numeric]').forEach(i => i.addEventListener('input', () => { const v = en(i.value); if (v !== i.value) i.value = v; }));

@@ -7,85 +7,159 @@
 <title>វត្តមាន ស្កេនចេញ-ចូល</title>
 <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-  :root{--blue:#1e40af;--green:#16a34a;--red:#dc2626;--orange:#ea580c;--bg:#eef2f7;--card:#fff;--muted:#64748b}
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:'Kantumruy Pro',sans-serif;background:var(--bg);color:#0f172a;min-height:100vh;padding-bottom:30px}
-  header{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:#fff;padding:22px 16px 60px;text-align:center;position:relative}
-  header h1{font-size:19px;font-weight:600}
-  #clock{font-size:46px;font-weight:700;letter-spacing:1px;margin-top:6px;font-variant-numeric:tabular-nums}
+  :root{
+    --bg:#f3f5fb;--card:#fff;--ink:#0f172a;--muted:#64748b;--line:#e5e9f2;
+    --blue:#2563eb;--indigo:#4f46e5;--green:#10b981;--green2:#059669;--orange:#f97316;--orange2:#ea580c;--red:#ef4444;
+    --r:18px;--sh:0 1px 2px rgba(15,23,42,.04),0 8px 24px rgba(15,23,42,.07);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:'Kantumruy Pro',system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;padding-bottom:40px}
+  button{font:inherit;cursor:pointer}
+
+  /* ---------- header ---------- */
+  header{background:radial-gradient(120% 140% at 0% 0%,#4f46e5 0%,#2563eb 45%,#0ea5e9 100%);color:#fff;padding:18px 18px 74px;text-align:center;position:relative;border-radius:0 0 28px 28px}
+  header h1{font-size:15px;font-weight:600;opacity:.95;letter-spacing:.2px}
+  #clock{font-size:50px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums;letter-spacing:1px;text-shadow:0 2px 12px rgba(0,0,0,.15)}
   #dateKh{opacity:.9;font-size:14px}
-  .gear{position:absolute;top:14px;right:14px;background:rgba(255,255,255,.18);border:0;color:#fff;font-size:20px;width:40px;height:40px;border-radius:50%;cursor:pointer}
-  main{max-width:480px;margin:-44px auto 0;padding:0 14px}
-  .card{background:var(--card);border-radius:18px;padding:18px;box-shadow:0 4px 18px rgba(15,23,42,.08);margin-bottom:14px}
-  .net{display:flex;align-items:center;gap:12px;font-size:14px}
-  .net .dot{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-size:20px;flex-shrink:0;background:#e2e8f0}
-  .net.ok .dot{background:#dcfce7}.net.bad .dot{background:#fee2e2}
-  .net b{display:block;font-size:15px}.net small{color:var(--muted)}
-  label{font-size:13px;color:var(--muted);display:block;margin:10px 0 5px}
-  select,input{width:100%;padding:13px;border:1.5px solid #cbd5e1;border-radius:12px;font:inherit;font-size:16px;background:#fff}
-  select:focus,input:focus{outline:none;border-color:#2563eb}
-  .row{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px;color:var(--muted)}
-  .row input{width:auto}
-  .big{width:100%;border:0;border-radius:16px;padding:20px;font:inherit;font-size:21px;font-weight:700;color:#fff;margin-top:16px;cursor:pointer;background:var(--green);box-shadow:0 6px 16px rgba(22,163,74,.35);transition:transform .1s}
-  .big.out{background:var(--orange);box-shadow:0 6px 16px rgba(234,88,12,.35)}
-  .big:active{transform:scale(.97)}.big:disabled{background:#94a3b8;box-shadow:none}
+  .gear{position:absolute;top:14px;right:14px;background:rgba(255,255,255,.18);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.25);color:#fff;font-size:18px;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;transition:.15s}
+  .gear:active{transform:scale(.92);background:rgba(255,255,255,.3)}
+
+  main{max-width:480px;margin:-56px auto 0;padding:0 14px;position:relative}
+  .card{background:var(--card);border-radius:var(--r);padding:18px;box-shadow:var(--sh);margin-bottom:14px;border:1px solid rgba(226,232,240,.6)}
+  h3{font-size:16px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .muted{color:var(--muted);font-size:13px}
+  label{font-size:13px;color:var(--muted);display:block;margin:12px 0 6px;font-weight:500}
+  select,input{width:100%;padding:13px 14px;border:1.5px solid var(--line);border-radius:14px;font:inherit;font-size:16px;background:#f8fafc;color:var(--ink);transition:.15s;appearance:none;-webkit-appearance:none}
+  select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px}
+  select:focus,input:focus{outline:none;border-color:var(--blue);background:#fff;box-shadow:0 0 0 4px rgba(37,99,235,.12)}
+  input:disabled{opacity:.5}
+
+  /* ---------- network pill ---------- */
+  .net{display:flex;align-items:center;gap:12px;padding:14px 16px}
+  .net .dot{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:20px;flex-shrink:0;background:#eef2f7}
+  .net.ok{background:linear-gradient(135deg,#ecfdf5,#fff)}.net.ok .dot{background:#d1fae5}
+  .net.bad{background:linear-gradient(135deg,#fef2f2,#fff)}.net.bad .dot{background:#fee2e2}
+  .net b{display:block;font-size:15px}.net small{color:var(--muted);font-size:12px}
+
+  /* ---------- switches ---------- */
+  .row{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:12px;font-size:14px;color:#334155}
+  .row input[type=checkbox]{order:2;width:46px;height:28px;flex-shrink:0;border-radius:20px;background:#cbd5e1;border:0;padding:0;position:relative;transition:.2s;cursor:pointer}
+  .row input[type=checkbox]::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:.2s}
+  .row input[type=checkbox]:checked{background:var(--green)}
+  .row input[type=checkbox]:checked::after{left:21px}
+  .row input[type=checkbox]:focus{box-shadow:none}
+
+  /* ---------- big round scan button ---------- */
+  .scanWrap{display:flex;justify-content:center;margin:22px 0 6px}
+  .big{width:190px;height:190px;border-radius:50%;border:0;color:#fff;font-size:20px;font-weight:700;line-height:1.35;padding:20px;
+       background:linear-gradient(145deg,#34d399,var(--green2));box-shadow:0 14px 30px rgba(5,150,105,.35),inset 0 -6px 0 rgba(0,0,0,.08);
+       position:relative;transition:transform .12s,box-shadow .2s}
+  .big::before{content:'';position:absolute;inset:-10px;border-radius:50%;border:3px solid rgba(16,185,129,.35);animation:pulse 2s infinite}
+  .big.out{background:linear-gradient(145deg,#fb923c,var(--orange2));box-shadow:0 14px 30px rgba(234,88,12,.35),inset 0 -6px 0 rgba(0,0,0,.08)}
+  .big.out::before{border-color:rgba(249,115,22,.35)}
+  .big:active{transform:scale(.95)}
+  .big:disabled{background:linear-gradient(145deg,#cbd5e1,#94a3b8);box-shadow:none}
+  .big:disabled::before{display:none}
+  @keyframes pulse{0%{transform:scale(.95);opacity:1}100%{transform:scale(1.12);opacity:0}}
+
+  /* ---------- buttons ---------- */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:14px;padding:12px 16px;font-size:14px;font-weight:600;color:#fff;
+       background:linear-gradient(135deg,var(--blue),var(--indigo));box-shadow:0 4px 12px rgba(37,99,235,.25);transition:transform .1s,box-shadow .15s,filter .15s;white-space:nowrap}
+  .btn:hover{filter:brightness(1.05)}.btn:active{transform:scale(.96);box-shadow:none}
+  .btn.gray{background:#eef2f7;color:#1e293b;box-shadow:none;border:1px solid var(--line)}
+  .btn.green{background:linear-gradient(135deg,#34d399,var(--green2));box-shadow:0 4px 12px rgba(5,150,105,.25)}
+  .btn.orange{background:linear-gradient(135deg,#fb923c,var(--orange2));box-shadow:0 4px 12px rgba(234,88,12,.25)}
+  .btn.red{background:linear-gradient(135deg,#f87171,#dc2626);box-shadow:0 4px 12px rgba(220,38,38,.25)}
+  .btn.block{width:100%}
+  .ib{border:1px solid var(--line);background:#fff;border-radius:10px;width:34px;height:34px;display:inline-grid;place-items:center;font-size:15px;transition:.12s;vertical-align:middle}
+  .ib:active{transform:scale(.9)}.ib.red{border-color:#fecaca;background:#fef2f2}.ib.wide{width:auto;padding:0 10px;font-size:12px;font-weight:600;color:#9a3412;background:#fff7ed;border-color:#fed7aa}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.actions .btn{flex:1}
+
+  /* ---------- today ---------- */
   .today{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center}
-  .today div{background:#f1f5f9;border-radius:12px;padding:12px}
+  .today div{background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:12px}
   .today span{display:block;font-size:12px;color:var(--muted)}
   .today b{font-size:20px;font-variant-numeric:tabular-nums}
   .stt{text-align:center;margin-top:10px;font-size:14px;color:var(--muted)}
-  h3{font-size:16px;margin-bottom:10px}
-  /* toast */
-  #toast{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
-  #toast .box{background:#fff;border-radius:22px;padding:28px 22px;text-align:center;max-width:360px;width:100%;animation:pop .25s}
-  #toast .ic{font-size:60px}#toast h2{margin:8px 0;font-size:21px}#toast p{color:var(--muted);font-size:15px;white-space:pre-line}
-  #toast button{margin-top:18px;padding:12px 30px;border:0;border-radius:12px;background:var(--blue);color:#fff;font:inherit;font-size:16px}
-  @keyframes pop{from{transform:scale(.8);opacity:0}}
-  /* admin */
-  #admin{position:fixed;inset:0;background:var(--bg);z-index:40;overflow:auto;display:none;padding:16px 14px 40px}
-  #admin .top{display:flex;justify-content:space-between;align-items:center;max-width:720px;margin:0 auto 12px}
-  #admin .wrap{max-width:720px;margin:0 auto}
-  .btn{border:0;border-radius:10px;padding:11px 14px;font:inherit;font-size:14px;background:var(--blue);color:#fff;cursor:pointer}
-  .btn.gray{background:#e2e8f0;color:#0f172a}.btn.red{background:var(--red)}
+
+  /* ---------- toast / modal ---------- */
+  #toast,#editBox{position:fixed;inset:0;background:rgba(15,23,42,.5);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+  #editBox{z-index:45}
+  #toast .box{background:#fff;border-radius:24px;padding:28px 22px 22px;text-align:center;max-width:360px;width:100%;animation:pop .22s;box-shadow:0 20px 50px rgba(0,0,0,.2)}
+  #toast .ic{font-size:56px}#toast h2{margin:8px 0;font-size:20px}#toast p{color:var(--muted);font-size:15px;white-space:pre-line}
+  #toast button{margin-top:18px;width:100%;padding:13px;border:0;border-radius:14px;background:linear-gradient(135deg,var(--blue),var(--indigo));color:#fff;font-size:16px;font-weight:600}
+  @keyframes pop{from{transform:scale(.85);opacity:0}}
+
+  /* ---------- admin ---------- */
+  #admin{position:fixed;inset:0;background:var(--bg);z-index:40;overflow:auto;display:none;padding-bottom:40px}
+  #admin .top{position:sticky;top:0;z-index:5;background:rgba(243,245,251,.92);backdrop-filter:blur(10px);padding:14px 14px 0;border-bottom:1px solid var(--line)}
+  #admin .topIn{max-width:760px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  #admin .topIn h2{font-size:18px}
+  .tabs{max-width:760px;margin:12px auto 0;display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tabs button{flex-shrink:0;border:1px solid var(--line);background:#fff;color:#334155;border-radius:999px;padding:9px 14px;font-size:14px;font-weight:600;transition:.15s}
+  .tabs button.on{background:linear-gradient(135deg,var(--blue),var(--indigo));color:#fff;border-color:transparent;box-shadow:0 4px 12px rgba(37,99,235,.25)}
+  #admin .wrap{max-width:760px;margin:16px auto 0;padding:0 14px}
+  .pane{display:none}.pane.on{display:block;animation:fade .2s}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}.toolbar>*{flex:1;min-width:140px}
+  .login{max-width:360px;margin:40px auto;text-align:center}.login .lock{font-size:46px;margin-bottom:6px}
+
   table{width:100%;border-collapse:collapse;font-size:13px}
-  th,td{padding:8px 6px;border-bottom:1px solid #e2e8f0;text-align:left}
-  th{background:#f1f5f9;font-weight:600}
-  .tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;background:#dcfce7;color:#166534}
+  th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+  th{background:#f8fafc;font-weight:600;color:#475569;font-size:12px}
+  tbody tr:hover{background:#fafbff}
+  .tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;background:#dcfce7;color:#166534;margin-top:3px}
   .tag.late{background:#fee2e2;color:#991b1b}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .chip{display:inline-flex;align-items:center;gap:6px;background:#f1f5f9;padding:6px 10px;border-radius:20px;margin:3px;font-size:13px}
-  .chip button{border:0;background:none;color:var(--red);font-size:15px;cursor:pointer}
-  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-bottom:12px}
-  .stats div{background:#f1f5f9;border-radius:12px;padding:10px}.stats b{font-size:22px;display:block}
-  .scroll{overflow-x:auto}
-  .muted{color:var(--muted);font-size:13px}
-  #qrImg{display:block;margin:10px auto;width:220px;height:220px}
-  /* timesheet */
+  .chip{display:inline-flex;align-items:center;gap:8px;background:#f8fafc;border:1px solid var(--line);padding:8px 8px 8px 12px;border-radius:12px;margin:4px;font-size:14px}
+  .chip button{border:0;background:#fee2e2;color:var(--red);width:26px;height:26px;border-radius:8px;font-size:13px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+  .stats div{border-radius:16px;padding:12px;text-align:center;border:1px solid var(--line);background:#f8fafc}
+  .stats div:nth-child(1){background:linear-gradient(135deg,#ecfdf5,#fff)}
+  .stats div:nth-child(2){background:linear-gradient(135deg,#eff6ff,#fff)}
+  .stats div:nth-child(3){background:linear-gradient(135deg,#fff7ed,#fff)}
+  .stats b{font-size:22px;display:block}
+  .scroll{overflow-x:auto;border-radius:12px}
+  @media (max-width:620px){
+    #repTable thead{display:none}
+    #repTable,#repTable tbody{display:block}
+    #repTable tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;background:#f8fafc;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+    #repTable td{border:0;padding:0;font-size:14px}
+    #repTable td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--muted)}
+    #repTable td.nm,#repTable td.act{grid-column:1/-1}
+    #repTable td.act{display:flex;gap:8px;justify-content:flex-end;border-top:1px dashed var(--line);padding-top:8px;margin-top:2px}
+  }
+  #qrImg{display:block;margin:10px auto;width:220px;height:220px;border-radius:12px}
+
+  /* ---------- timesheet ---------- */
   .ts{width:100%;border-collapse:collapse;font-size:13px}
-  .ts th{background:#eef2f7;font-weight:600;text-align:center;border:1px solid #d6dde8;padding:7px 4px}
+  .ts th{background:#eef2f7;font-weight:600;text-align:center;border:1px solid #d6dde8;padding:7px 4px;color:#334155}
   .ts td{border:1px solid #e2e8f0;padding:5px 6px;vertical-align:middle}
   .ts td.d{white-space:nowrap}.ts td.d b{margin-right:4px}
   .ts tr.we td{background:#fde4e4}.ts tr.we td.d{background:#f07a7a;color:#fff}
-  .ts .tk{display:block;height:26px;border-radius:7px;border:1px dashed #cbd5e1;text-align:center;line-height:26px;font-weight:700;min-width:60px}
+  .ts .tk{display:block;height:26px;border-radius:7px;border:1px dashed #cbd5e1;text-align:center;line-height:26px;font-weight:700;min-width:56px}
   .ts .tk.on{background:#8bc34a;border:0;color:#1b3a07}
   .ts .tin{color:#1565c0;font-weight:700}.ts .tin.late{color:#e53935}.ts .tout{color:#1565c0;font-weight:700}
   .ts tr.we .hr{color:#e53935}
   .ts tfoot td{font-weight:700;background:#eef2f7}
   .sheetOne{margin-bottom:22px}.sheetOne h4{font-size:15px;margin:4px 0 8px;color:#1e3a8a}
-  #sheetHead{display:none}
+  details summary{list-style:none}details summary::-webkit-details-marker{display:none}
+
   @media print{
     @page{size:A4 portrait;margin:10mm}
     body *{visibility:hidden}
     body.pq #qrPrint, body.pq #qrPrint *{visibility:visible}
-    body.pq #qrPrint{position:fixed;top:40px;left:0;right:0;text-align:center}
+    body.pq #qrPrint{position:fixed;top:40px;left:0;right:0;text-align:center;box-shadow:none;border:0}
+    body.pq #qrPrint .pane, body.ps #sheetPrint{display:block}
     body.ps #sheetPrint, body.ps #sheetPrint *{visibility:visible}
-    body.ps #sheetPrint{position:absolute;top:0;left:0;right:0;box-shadow:none;padding:0}
+    body.ps #sheetPrint{position:absolute;top:0;left:0;right:0;box-shadow:none;padding:0;border:0}
     body.ps #sheetPrint .noprint{display:none}
-    body.ps #sheetHead{display:block}
     body.ps .sheetOne{page-break-after:always;break-after:page}
     body.ps .sheetOne:last-child{page-break-after:auto;break-after:auto}
     body.ps .scroll{overflow:visible}
-    body.ps #admin{position:static;overflow:visible;padding:0}
+    body.ps #admin, body.pq #admin{position:static;overflow:visible;padding:0}
+    #admin .top{display:none}
     .ts{font-size:11px}.ts td{padding:3px 4px}.ts .tk{height:18px;line-height:18px}
     *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
@@ -107,68 +181,68 @@
   </div>
 
   <div class="card">
-    <label>ឈ្មោះបុគ្គលិក</label>
+    <label style="margin-top:0">👤 ឈ្មោះបុគ្គលិក</label>
     <select id="staff" onchange="onStaff()"><option value="">— ជ្រើសរើសឈ្មោះ —</option></select>
-    <label>លេខសម្ងាត់ (PIN)</label>
+    <label>🔑 លេខសម្ងាត់ (PIN)</label>
     <input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="••••">
-    <div class="row"><input type="checkbox" id="remember" checked><span>ចងចាំលើទូរសព្ទនេះ</span></div>
-    <div class="row"><input type="checkbox" id="autoIn" onchange="ls.set('att_auto', this.checked ? '1' : '0')"><span>⚡ ស្កេនចូលអូតូ ពេលបើកទំព័រ (ពេលភ្ជាប់ WiFi កន្លែងធ្វើការ)</span></div>
-    <button class="big" id="punchBtn" onclick="punch('')" disabled>✋ ស្កេនចូល</button>
+    <div class="scanWrap"><button class="big" id="punchBtn" onclick="punch('')" disabled>✋ ស្កេនចូល</button></div>
+    <div class="row"><input type="checkbox" id="remember" checked><span>💾 ចងចាំលើទូរសព្ទនេះ</span></div>
+    <div class="row"><input type="checkbox" id="autoIn" onchange="ls.set('att_auto', this.checked ? '1' : '0')"><span>⚡ ស្កេនចូលអូតូ ពេលបើកទំព័រ</span></div>
   </div>
 
   <div class="card" id="todayCard" style="display:none">
     <h3 id="cardTitle">📋 វេន</h3>
     <div class="today">
-      <div><span>ចូល</span><b id="tIn">--:--</b></div>
-      <div><span>ចេញ</span><b id="tOut">--:--</b></div>
+      <div><span>🟢 ចូល</span><b id="tIn">--:--</b></div>
+      <div><span>🔴 ចេញ</span><b id="tOut">--:--</b></div>
     </div>
     <div class="stt" id="tStatus"></div>
   </div>
 
   <div class="card" id="myCard" style="display:none">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
-      <h3 style="margin:0">📄 តារាងវត្តមានរបស់ខ្ញុំ</h3>
-      <input type="month" id="myMonth" style="width:auto;padding:8px" onchange="loadMySheet()">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px">
+      <h3 style="margin:0">📄 តារាងរបស់ខ្ញុំ</h3>
+      <input type="month" id="myMonth" style="width:auto;padding:8px 12px;font-size:14px" onchange="loadMySheet()">
     </div>
     <div class="scroll" id="mySheet"><p class="muted">កំពុងផ្ទុក…</p></div>
   </div>
 
   <div class="card" id="autoCard" style="display:none">
-    <h3>📲 ស្កេនអូតូពេលភ្ជាប់ / ដាច់ WiFi (iPhone)</h3>
-    <p class="muted">រៀបចំម្តងគត់ក្នុងកម្មវិធី <b>Shortcuts</b>។ ត្រូវស្កេនដោយដៃម្តងសិន (ឲ្យទូរសព្ទចងចាំឈ្មោះ + PIN) ហើយប្រើ <b>Safari</b>។</p>
-    <div class="grid2" style="margin:12px 0">
-      <button class="btn" onclick="copyLink('in')">📋 ចម្លងលីង «ចូល»</button>
-      <button class="btn" style="background:var(--orange)" onclick="copyLink('out')">📋 ចម្លងលីង «ចេញ»</button>
-    </div>
-    <details style="font-size:14px;line-height:1.75">
-      <summary style="font-weight:600;cursor:pointer">📖 ជំហានរៀបចំ</summary>
-      <p style="margin-top:8px"><b>A. ស្កេនចូល ពេលភ្ជាប់ WiFi</b></p>
-      <ol style="padding-left:20px">
-        <li><b>Shortcuts</b> → <b>Automation</b> → <b>+</b> → <b>Wi-Fi</b></li>
-        <li>ជ្រើស WiFi កន្លែងធ្វើការ → <b>Is Joined</b> → <b>Run Immediately</b> → Next → <b>New Blank Automation</b></li>
-        <li>បន្ថែម <b>Wait</b> 5 seconds → បន្ថែម <b>Open URLs</b> → បិទភ្ជាប់លីង «ចូល»</li>
-      </ol>
-      <p style="margin-top:8px"><b>B. ស្កេនចេញ ពេលដាច់ WiFi (មានសួរ)</b></p>
-      <ol style="padding-left:20px">
-        <li>Automation → <b>+</b> → <b>Wi-Fi</b> → WiFi ដដែល → <b>Is Left</b> → <b>Run Immediately</b></li>
-        <li>បន្ថែម <b>Choose from Menu</b> → Prompt: <code>ចាកចេញពីការងារ? ស្កេនចេញ?</code> → ជម្រើស <code>✅ ស្កេនចេញ</code> / <code>❌ ទេ</code></li>
-        <li>ក្រោម <b>✅ ស្កេនចេញ</b> ដាក់ <b>Open URLs</b> → លីង «ចេញ»។ ក្រោម <b>❌ ទេ</b> ទុកទទេ</li>
-      </ol>
-      <p class="muted" style="margin-top:6px">បើម៉ឺនុយមិនលោត សូមជ្រើស <b>Run After Confirmation</b> ជំនួស។ ពេលទូរសព្ទចាក់សោ Safari នឹងបើកពេលដោះសោ។</p>
+    <details>
+      <summary style="cursor:pointer"><h3 style="margin:0">📲 ស្កេនអូតូតាម WiFi (iPhone) <span class="muted" style="font-weight:400;margin-left:auto">▾</span></h3></summary>
+      <p class="muted" style="margin-top:10px">រៀបចំម្តងគត់ក្នុងកម្មវិធី <b>Shortcuts</b>។ ត្រូវស្កេនដោយដៃម្តងសិន ហើយប្រើ <b>Safari</b>។</p>
+      <div class="grid2" style="margin:12px 0">
+        <button class="btn green" onclick="copyLink('in')">📋 លីង «ចូល»</button>
+        <button class="btn orange" onclick="copyLink('out')">📋 លីង «ចេញ»</button>
+      </div>
+      <div style="font-size:14px;line-height:1.8;background:#f8fafc;border-radius:14px;padding:12px 14px">
+        <b>A. ស្កេនចូល ពេលភ្ជាប់ WiFi</b>
+        <ol style="padding-left:20px">
+          <li><b>Shortcuts</b> → <b>Automation</b> → <b>+</b> → <b>Wi-Fi</b></li>
+          <li>ជ្រើស WiFi កន្លែងធ្វើការ → <b>Is Joined</b> → <b>Run Immediately</b> → <b>Create New Shortcut</b></li>
+          <li>បន្ថែម <b>Wait</b> 5 seconds → <b>Open URLs</b> → បិទភ្ជាប់លីង «ចូល»</li>
+        </ol>
+        <b>B. ស្កេនចេញ ពេលដាច់ WiFi</b>
+        <ol style="padding-left:20px">
+          <li>Automation → <b>+</b> → <b>Wi-Fi</b> → <b>Is Disconnected</b> → <b>Run Immediately</b></li>
+          <li><b>Choose from Menu</b> → <code>ស្កេនចេញ?</code> → <code>✅ ស្កេនចេញ</code> / <code>❌ ទេ</code></li>
+          <li>ក្រោម ✅ ដាក់ <b>Open URLs</b> → លីង «ចេញ»</li>
+        </ol>
+      </div>
     </details>
   </div>
 
   <p class="muted" style="text-align:center" id="hours"></p>
 </main>
 
-<div id="editBox" style="position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;z-index:45;padding:20px">
+<div id="editBox">
   <div class="card" style="max-width:380px;width:100%;margin:0">
     <h3 id="eTitle">✏️ កែវេន</h3>
-    <label>ចូល (ថ្ងៃ-ម៉ោង)</label><input id="eIn" type="datetime-local">
-    <label>ចេញ (ថ្ងៃ-ម៉ោង)</label><input id="eOut" type="datetime-local">
+    <label>🟢 ចូល (ថ្ងៃ-ម៉ោង)</label><input id="eIn" type="datetime-local">
+    <label>🔴 ចេញ (ថ្ងៃ-ម៉ោង)</label><input id="eOut" type="datetime-local">
     <div class="row"><input type="checkbox" id="eOpen" onchange="$('eOut').disabled = this.checked"><span>មិនទាន់ចេញ (កំពុងធ្វើការ)</span></div>
     <p class="muted" id="eHours" style="margin-top:8px"></p>
-    <div class="grid2" style="margin-top:14px">
+    <div class="grid2" style="margin-top:16px">
       <button class="btn gray" onclick="$('editBox').style.display='none'">បោះបង់</button>
       <button class="btn" onclick="saveEdit()">💾 រក្សាទុក</button>
     </div>
@@ -178,84 +252,111 @@
 <div id="toast"><div class="box"><div class="ic" id="tIc"></div><h2 id="tTitle"></h2><p id="tMsg"></p><button onclick="closeToast()">យល់ព្រម</button></div></div>
 
 <div id="admin">
-  <div class="top"><h3 style="margin:0">⚙️ អ្នកគ្រប់គ្រង</h3><button class="btn gray" onclick="closeAdmin()">✕ បិទ</button></div>
+  <div class="top">
+    <div class="topIn"><h2>⚙️ អ្នកគ្រប់គ្រង</h2><button class="btn gray" onclick="closeAdmin()">✕ បិទ</button></div>
+    <nav class="tabs" id="tabs" style="display:none">
+      <button data-tab="day" onclick="showTab('day')">📊 ប្រចាំថ្ងៃ</button>
+      <button data-tab="sheet" onclick="showTab('sheet')">📄 តារាងវត្តមាន</button>
+      <button data-tab="month" onclick="showTab('month')">🗓️ សរុបខែ</button>
+      <button data-tab="staff" onclick="showTab('staff')">👤 បុគ្គលិក</button>
+      <button data-tab="set" onclick="showTab('set')">🔧 ការកំណត់</button>
+    </nav>
+  </div>
   <div class="wrap">
-    <div class="card" id="adminLogin">
-      <label>PIN អ្នកគ្រប់គ្រង (លើកដំបូង: 1234)</label>
-      <input id="adminPin" type="password" inputmode="numeric" placeholder="••••">
-      <button class="btn" style="width:100%;margin-top:12px" onclick="adminLogin()">ចូល</button>
+    <div class="card login" id="adminLogin">
+      <div class="lock">🔐</div>
+      <h3 style="justify-content:center">ចូលជាអ្នកគ្រប់គ្រង</h3>
+      <input id="adminPin" type="password" inputmode="numeric" placeholder="PIN (លើកដំបូង: 1234)" style="text-align:center;letter-spacing:4px" onkeydown="if(event.key==='Enter')adminLogin()">
+      <button class="btn block" style="margin-top:12px;padding:14px" onclick="adminLogin()">ចូល →</button>
     </div>
+
     <div id="adminBody" style="display:none">
-      <div class="card">
-        <h3>📊 របាយការណ៍ប្រចាំថ្ងៃ</h3>
-        <div class="grid2" style="margin-bottom:12px">
-          <input type="date" id="repDate" onchange="loadReport()">
-          <button class="btn gray" onclick="exportCsv()">⬇️ ទាញយក CSV</button>
-        </div>
-        <div class="stats">
-          <div><b id="sIn">0</b><span class="muted">កំពុងធ្វើការ</span></div>
-          <div><b id="sHrs" style="color:var(--blue)">0</b><span class="muted">ម៉ោងសរុបថ្ងៃនេះ</span></div>
-          <div><b id="sAbs" style="color:var(--orange)">0</b><span class="muted">មិនបានមក</span></div>
-        </div>
-        <div class="scroll"><table><thead><tr><th>ឈ្មោះ</th><th>ចូល</th><th>ចេញ</th><th>ម៉ោងថ្ងៃនេះ</th><th>សរុបវេន</th><th></th></tr></thead><tbody id="repBody"></tbody></table></div>
-        <p class="muted" style="margin-top:10px" id="absList"></p>
-      </div>
-
-      <div class="card" id="sheetPrint">
-        <h3 class="noprint">📄 តារាងវត្តមានប្រចាំខែ (តាមបុគ្គលិក)</h3>
-        <div class="grid2 noprint" style="margin-bottom:12px">
-          <select id="tsStaff" onchange="ls.set('att_ts_staff', this.value); loadSheet()"></select>
-          <input type="month" id="tsMonth" onchange="loadSheet()">
-        </div>
-        <div id="sheetWrap"><p class="muted">កំពុងផ្ទុក…</p></div>
-        <div class="grid2 noprint" style="margin-top:12px">
-          <button class="btn gray" onclick="exportSheet()">⬇️ CSV</button>
-          <button class="btn" onclick="printPart('ps')">🖨️ បោះពុម្ព</button>
+      <!-- 📊 ប្រចាំថ្ងៃ -->
+      <div class="pane" data-pane="day">
+        <div class="card">
+          <h3>📊 របាយការណ៍ប្រចាំថ្ងៃ</h3>
+          <div class="toolbar">
+            <input type="date" id="repDate" onchange="loadReport()">
+            <button class="btn gray" onclick="exportCsv()">⬇️ CSV</button>
+          </div>
+          <div class="stats">
+            <div><b id="sIn">0</b><span class="muted">🟢 កំពុងធ្វើការ</span></div>
+            <div><b id="sHrs" style="color:var(--blue)">0</b><span class="muted">⏱ ម៉ោងសរុប</span></div>
+            <div><b id="sAbs" style="color:var(--orange2)">0</b><span class="muted">⚪ មិនបានមក</span></div>
+          </div>
+          <div class="scroll"><table id="repTable"><thead><tr><th>ឈ្មោះ</th><th>ចូល</th><th>ចេញ</th><th>ម៉ោងថ្ងៃនេះ</th><th>សរុបវេន</th><th></th></tr></thead><tbody id="repBody"></tbody></table></div>
+          <p class="muted" style="margin-top:10px" id="absList"></p>
         </div>
       </div>
 
-      <div class="card">
-        <h3>🗓️ សរុបប្រចាំខែ</h3>
-        <div class="grid2" style="margin-bottom:12px">
-          <input type="month" id="repMonth" onchange="loadMonth()">
-          <button class="btn gray" onclick="exportMonth()">⬇️ CSV តាមថ្ងៃ</button>
+      <!-- 📄 តារាងវត្តមាន -->
+      <div class="pane" data-pane="sheet">
+        <div class="card" id="sheetPrint">
+          <h3 class="noprint">📄 តារាងវត្តមានប្រចាំខែ</h3>
+          <div class="toolbar noprint">
+            <select id="tsStaff" onchange="ls.set('att_ts_staff', this.value); loadSheet()"></select>
+            <input type="month" id="tsMonth" onchange="loadSheet()">
+          </div>
+          <div class="actions noprint" style="margin:0 0 14px">
+            <button class="btn gray" onclick="exportSheet()">⬇️ CSV</button>
+            <button class="btn" onclick="printPart('ps')">🖨️ បោះពុម្ព</button>
+          </div>
+          <div id="sheetWrap"><p class="muted">កំពុងផ្ទុក…</p></div>
         </div>
-        <div class="scroll"><table><thead><tr><th>ឈ្មោះ</th><th>ព្រឹក</th><th>យប់</th><th>ចំនួនដង</th><th>ម៉ោងសរុប</th></tr></thead><tbody id="monBody"></tbody></table></div>
       </div>
 
-      <div class="card">
-        <h3>📶 WiFi កន្លែងធ្វើការ</h3>
-        <p class="muted">IP បច្ចុប្បន្នរបស់ឧបករណ៍នេះ៖ <b id="curIp">-</b></p>
-        <p class="muted" style="margin:6px 0">ភ្ជាប់ WiFi កន្លែងធ្វើការ (បិទ Mobile Data) រួចចុច៖</p>
-        <button class="btn" onclick="addIp()">➕ អនុញ្ញាត WiFi ដែលកំពុងភ្ជាប់</button>
-        <div id="ipList" style="margin-top:10px"></div>
-      </div>
-
-      <div class="card">
-        <h3>👤 បុគ្គលិក</h3>
-        <div class="grid2">
-          <input id="newName" placeholder="ឈ្មោះ">
-          <input id="newPin" inputmode="numeric" maxlength="6" placeholder="PIN ៤-៦ ខ្ទង់">
+      <!-- 🗓️ សរុបខែ -->
+      <div class="pane" data-pane="month">
+        <div class="card">
+          <h3>🗓️ សរុបប្រចាំខែ</h3>
+          <div class="toolbar">
+            <input type="month" id="repMonth" onchange="loadMonth()">
+            <button class="btn gray" onclick="exportMonth()">⬇️ CSV តាមថ្ងៃ</button>
+          </div>
+          <div class="scroll"><table><thead><tr><th>ឈ្មោះ</th><th>ព្រឹក</th><th>យប់</th><th>ចំនួនដង</th><th>ម៉ោងសរុប</th></tr></thead><tbody id="monBody"></tbody></table></div>
         </div>
-        <button class="btn" style="margin-top:10px" onclick="addStaff()">➕ បន្ថែម</button>
-        <div id="staffList" style="margin-top:12px"></div>
       </div>
 
-      <div class="card">
-        <h3>🔐 ការកំណត់</h3>
-        <div class="grid2">
-          <div><label>ស្កេនចេញពេលដាច់ WiFi (Shortcut)</label><select id="setOff"><option value="1">អនុញ្ញាត (កត់សម្គាល់)</option><option value="0">មិនអនុញ្ញាត</option></select></div>
-          <div><label>PIN Admin ថ្មី (ទុកទទេ = មិនប្តូរ)</label><input id="setAdmin" type="password" inputmode="numeric" maxlength="6"></div>
+      <!-- 👤 បុគ្គលិក -->
+      <div class="pane" data-pane="staff">
+        <div class="card">
+          <h3>➕ បន្ថែមបុគ្គលិក</h3>
+          <div class="grid2">
+            <input id="newName" placeholder="ឈ្មោះ">
+            <input id="newPin" inputmode="numeric" maxlength="6" placeholder="PIN ៤-៦ ខ្ទង់">
+          </div>
+          <button class="btn green block" style="margin-top:12px" onclick="addStaff()">➕ បន្ថែម</button>
         </div>
-        <button class="btn" style="margin-top:12px" onclick="saveSettings()">💾 រក្សាទុក</button>
+        <div class="card">
+          <h3>👥 បញ្ជីបុគ្គលិក</h3>
+          <div id="staffList"></div>
+        </div>
       </div>
 
-      <div class="card" id="qrPrint">
-        <h3>🔳 QR សម្រាប់ស្កេន</h3>
-        <p class="muted">បោះពុម្ព ហើយបិទនៅច្រកចូល។</p>
-        <img id="qrImg" alt="QR">
-        <h2 style="text-align:center;font-size:18px">ស្កេនដើម្បីកត់វត្តមាន</h2>
-        <button class="btn gray" style="display:block;margin:10px auto 0" onclick="printPart('pq')">🖨️ បោះពុម្ព</button>
+      <!-- 🔧 ការកំណត់ -->
+      <div class="pane" data-pane="set">
+        <div class="card">
+          <h3>📶 WiFi កន្លែងធ្វើការ</h3>
+          <p class="muted">IP របស់ឧបករណ៍នេះ៖ <b id="curIp">-</b></p>
+          <p class="muted" style="margin:6px 0 12px">ភ្ជាប់ WiFi កន្លែងធ្វើការ (បិទ Mobile Data) រួចចុច៖</p>
+          <button class="btn green block" onclick="addIp()">📶 អនុញ្ញាត WiFi ដែលកំពុងភ្ជាប់</button>
+          <div id="ipList" style="margin-top:12px"></div>
+        </div>
+        <div class="card">
+          <h3>🔐 សុវត្ថិភាព</h3>
+          <label style="margin-top:0">ស្កេនចេញពេលដាច់ WiFi (Shortcut)</label>
+          <select id="setOff"><option value="1">អនុញ្ញាត (កត់សម្គាល់)</option><option value="0">មិនអនុញ្ញាត</option></select>
+          <label>PIN Admin ថ្មី (ទុកទទេ = មិនប្តូរ)</label>
+          <input id="setAdmin" type="password" inputmode="numeric" maxlength="6" placeholder="••••">
+          <button class="btn block" style="margin-top:14px" onclick="saveSettings()">💾 រក្សាទុក</button>
+        </div>
+        <div class="card" id="qrPrint">
+          <h3>🔳 QR សម្រាប់ស្កេន</h3>
+          <p class="muted">បោះពុម្ព ហើយបិទនៅច្រកចូល។</p>
+          <img id="qrImg" alt="QR">
+          <h2 style="text-align:center;font-size:18px">ស្កេនដើម្បីកត់វត្តមាន</h2>
+          <button class="btn gray block" style="margin-top:12px" onclick="printPart('pq')">🖨️ បោះពុម្ព QR</button>
+        </div>
       </div>
     </div>
   </div>
@@ -423,13 +524,13 @@ function renderToday() {
     $('cardTitle').textContent = '🟢 កំពុងក្នុងវេន';
     $('tIn').textContent = sd(o.inTs); $('tOut').textContent = '--:--';
     $('tStatus').textContent = `បានធ្វើការ ${dur((now() - o.inTs) / 36e5)}`;
-    btn.textContent = '👋 ស្កេនចេញ (បញ្ចប់វេន)'; btn.className = 'big out'; btn.disabled = !ipOk;
+    btn.innerHTML = '<div style="font-size:40px">👋</div>ស្កេនចេញ<div style="font-size:12px;font-weight:500;opacity:.9">បញ្ចប់វេន</div>'; btn.className = 'big out'; btn.disabled = !ipOk;
   } else {
     $('cardTitle').textContent = l ? '📋 វេនចុងក្រោយ' : '📋 វេន';
     $('tIn').textContent = l ? sd(l.inTs) : '--:--';
     $('tOut').textContent = l ? (l.forgot ? 'ភ្លេចស្កេន' : sd(l.outTs)) : '--:--';
     $('tStatus').textContent = l ? [l.hours ? `សរុប ${dur(l.hours)}` : '', noteOf(l)].filter(Boolean).join(' · ') : 'មិនទាន់មានវេន';
-    btn.textContent = '✋ ស្កេនចូល (ចាប់ផ្តើមវេន)'; btn.className = 'big'; btn.disabled = !id || !ipOk;
+    btn.innerHTML = '<div style="font-size:40px">✋</div>ស្កេនចូល<div style="font-size:12px;font-weight:500;opacity:.9">ចាប់ផ្តើមវេន</div>'; btn.className = 'big'; btn.disabled = !id || !ipOk;
   }
 }
 
@@ -442,7 +543,7 @@ async function punch(mode, src) {
   const id = $('staff').value, pin = en($('pin').value);
   if (!id || !pin) return quiet ? null : toast('⚠️', 'ខ្វះព័ត៌មាន', 'សូមជ្រើសឈ្មោះ និងបញ្ចូល PIN');
   if (!src && cur.open && !confirm(`បញ្ជាក់៖ បញ្ចប់វេន និងស្កេនចេញឥឡូវនេះ?\n(ចូល ${sd(cur.open.inTs)})`)) return;
-  busy = true; const btn = $('punchBtn'); btn.textContent = '⏳ កំពុងកត់ត្រា…'; btn.disabled = true;
+  busy = true; const btn = $('punchBtn'); btn.innerHTML = '<div style="font-size:40px">⏳</div>កំពុងកត់ត្រា…'; btn.disabled = true;
   try {
     const st = staff[id];
     if (!st || st.active === false || !(await pinOk(st, pin))) throw new Error('❌ ឈ្មោះ ឬ PIN មិនត្រឹមត្រូវ');
@@ -522,6 +623,11 @@ function openAdmin() {
   $('repDate').value = ymd(now()); $('repMonth').value = ymd(now()).slice(0, 7); $('tsMonth').value = ymd(now()).slice(0, 7);
   $('qrImg').src = 'https://api.qrserver.com/v1/create-qr-code/?size=440x440&margin=10&data=' + encodeURIComponent(PAGE_URL);
 }
+function showTab(t) {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === t));
+  ls.set('att_tab', t); $('admin').scrollTop = 0;
+}
 function closeAdmin() { $('admin').style.display = 'none'; init(); }
 
 async function adminLogin() {
@@ -529,7 +635,7 @@ async function adminLogin() {
   const s = (await SET().get()).data() || {};
   if (s.adminPinHash !== await sha(en($('adminPin').value))) return toast('❌', 'មិនអាចចូល', 'PIN អ្នកគ្រប់គ្រងមិនត្រឹមត្រូវ');
   adminOk = true; S = { ...DEF, ...s, maxShiftH: DEF.maxShiftH, restH: DEF.restH, minGapMin: DEF.minGapMin };
-  $('adminLogin').style.display = 'none'; $('adminBody').style.display = '';
+  $('adminLogin').style.display = 'none'; $('adminBody').style.display = ''; $('tabs').style.display = ''; showTab(ls.get('att_tab') || 'day');
   $('setOff').value = S.allowOutOffsite === false ? '0' : '1';
   loadReport(); loadMonth(); fillSheetStaff();
 }
@@ -553,14 +659,14 @@ async function loadReport() {
   $('sAbs').textContent = kh(noShift.length);
   const cin = r => r.inTs >= d0 ? kh(hm(r.inTs)) : `<span class="muted">↩ ${sd(r.inTs)}</span>`;
   const cout = r => r.forgot ? '⚠️' : !r.outTs ? (now() < d1 ? '🟢 កំពុងធ្វើ' : `<span class="muted">↪ បន្ត</span>`) : r.outTs < d1 ? kh(hm(r.outTs)) : `<span class="muted">↪ ${sd(r.outTs)}</span>`;
-  $('repBody').innerHTML = rows.map(r => `<tr><td>${r.name}${noteOf(r) ? `<br><span class="tag late">${noteOf(r)}</span>` : ''}</td><td>${cin(r)}</td><td>${cout(r)}</td><td><b>${dur(overlapH(r, d0, d1))}</b></td><td>${r.hours ? dur(r.hours) : r.forgot ? '-' : dur((now() - r.inTs) / 36e5) + '…'}</td><td style="white-space:nowrap"><button class="btn gray" style="padding:4px 8px" title="កែ" onclick="editShift('${r.key}')">✏️</button> <button class="btn gray" style="padding:4px 8px" title="លុប" onclick="delShift('${r.key}')">🗑️</button>${!r.outTs && !r.forgot ? ` <button class="btn gray" style="padding:4px 8px" onclick="forceOut('${r.key}','${r.staffId}')">បិទវេន</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">គ្មានទិន្នន័យ</td></tr>';
+  $('repBody').innerHTML = rows.map(r => `<tr><td class="nm"><b>${r.name}</b>${noteOf(r) ? `<br><span class="tag late">${noteOf(r)}</span>` : ''}</td><td data-l="🟢 ចូល">${cin(r)}</td><td data-l="🔴 ចេញ">${cout(r)}</td><td data-l="⏱ ថ្ងៃនេះ"><b>${dur(overlapH(r, d0, d1))}</b></td><td data-l="Σ សរុបវេន">${r.hours ? dur(r.hours) : r.forgot ? '-' : dur((now() - r.inTs) / 36e5) + '…'}</td><td class="act" style="white-space:nowrap"><button class="ib" title="កែ" onclick="editShift('${r.key}')">✏️</button> <button class="ib red" title="លុប" onclick="delShift('${r.key}')">🗑️</button>${!r.outTs && !r.forgot ? ` <button class="ib wide" onclick="forceOut('${r.key}','${r.staffId}')">បិទវេន</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">គ្មានទិន្នន័យ</td></tr>';
   $('absList').textContent = noShift.length ? '⚪ មិនបានមកថ្ងៃនេះ៖ ' + noShift.join(', ') : '';
   myIp = await getIp();
   $('curIp').textContent = myIp || '?';
   const ips = ipList();
   $('ipList').innerHTML = ips.length ? ips.map(ip => `<span class="chip">📶 ${ip} ${ip === myIp ? '(ឧបករណ៍នេះ)' : ''}<button onclick="removeIp('${ip}')">✕</button></span>`).join('') : '<span class="muted">មិនទាន់មាន WiFi ដែលអនុញ្ញាត</span>';
   $('staffList').innerHTML = (Object.keys(staff).length ? '' : '<span class="muted">មិនទាន់មានបុគ្គលិក</span>') + Object.entries(staff).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, v]) =>
-    `<span class="chip" style="${v.active === false ? 'opacity:.5' : ''}">👤 ${v.name}<button title="${v.active === false ? 'បើកវិញ' : 'បិទ'}" onclick="toggleStaff('${id}')">${v.active === false ? '↺' : '✕'}</button></span>`).join('');
+    `<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 4px;border-bottom:1px solid var(--line);${v.active === false ? 'opacity:.5' : ''}"><span>👤 <b>${v.name}</b>${v.active === false ? ' <span class="tag late">បិទ</span>' : ''}</span><button class="btn ${v.active === false ? 'green' : 'gray'}" style="padding:8px 12px" onclick="toggleStaff('${id}')">${v.active === false ? '↺ បើកវិញ' : '⏸ បិទ'}</button></div>`).join('');
 }
 
 async function addIp() {

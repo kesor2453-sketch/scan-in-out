@@ -60,7 +60,31 @@
   .scroll{overflow-x:auto}
   .muted{color:var(--muted);font-size:13px}
   #qrImg{display:block;margin:10px auto;width:220px;height:220px}
-  @media print{body *{visibility:hidden}#qrPrint,#qrPrint *{visibility:visible}#qrPrint{position:fixed;top:40px;left:0;right:0;text-align:center}}
+  /* timesheet */
+  .ts{width:100%;border-collapse:collapse;font-size:13px}
+  .ts th{background:#eef2f7;font-weight:600;text-align:center;border:1px solid #d6dde8;padding:7px 4px}
+  .ts td{border:1px solid #e2e8f0;padding:5px 6px;vertical-align:middle}
+  .ts td.d{white-space:nowrap}.ts td.d b{margin-right:4px}
+  .ts tr.we td{background:#fde4e4}.ts tr.we td.d{background:#f07a7a;color:#fff}
+  .ts .tk{display:block;height:26px;border-radius:7px;border:1px dashed #cbd5e1;text-align:center;line-height:26px;font-weight:700;min-width:60px}
+  .ts .tk.on{background:#8bc34a;border:0;color:#1b3a07}
+  .ts .tin{color:#1565c0;font-weight:700}.ts .tin.late{color:#e53935}.ts .tout{color:#1565c0;font-weight:700}
+  .ts tr.we .hr{color:#e53935}
+  .ts tfoot td{font-weight:700;background:#eef2f7}
+  #sheetHead{display:none}
+  @media print{
+    @page{size:A4 portrait;margin:10mm}
+    body *{visibility:hidden}
+    body.pq #qrPrint, body.pq #qrPrint *{visibility:visible}
+    body.pq #qrPrint{position:fixed;top:40px;left:0;right:0;text-align:center}
+    body.ps #sheetPrint, body.ps #sheetPrint *{visibility:visible}
+    body.ps #sheetPrint{position:absolute;top:0;left:0;right:0;box-shadow:none;padding:0}
+    body.ps #sheetPrint .noprint{display:none}
+    body.ps #sheetHead{display:block}
+    body.ps #admin{position:static;overflow:visible;padding:0}
+    .ts{font-size:11px}.ts td{padding:3px 4px}.ts .tk{height:18px;line-height:18px}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
 </style>
 </head>
 <body>
@@ -165,6 +189,20 @@
         <p class="muted" style="margin-top:10px" id="absList"></p>
       </div>
 
+      <div class="card" id="sheetPrint">
+        <h3 class="noprint">📄 តារាងវត្តមានប្រចាំខែ (តាមបុគ្គលិក)</h3>
+        <div class="grid2 noprint" style="margin-bottom:12px">
+          <select id="tsStaff" onchange="loadSheet()"><option value="">— ជ្រើសបុគ្គលិក —</option></select>
+          <input type="month" id="tsMonth" onchange="loadSheet()">
+        </div>
+        <div id="sheetHead" style="text-align:center;margin-bottom:8px"><h2 style="font-size:17px">តារាងវត្តមានប្រចាំខែ</h2><p id="sheetTitle"></p></div>
+        <div class="scroll" id="sheetWrap"><p class="muted">ជ្រើសបុគ្គលិក និងខែ</p></div>
+        <div class="grid2 noprint" style="margin-top:12px">
+          <button class="btn gray" onclick="exportSheet()">⬇️ CSV</button>
+          <button class="btn" onclick="printPart('ps')">🖨️ បោះពុម្ព</button>
+        </div>
+      </div>
+
       <div class="card">
         <h3>🗓️ សរុបប្រចាំខែ</h3>
         <div class="grid2" style="margin-bottom:12px">
@@ -206,7 +244,7 @@
         <p class="muted">បោះពុម្ព ហើយបិទនៅច្រកចូល។</p>
         <img id="qrImg" alt="QR">
         <h2 style="text-align:center;font-size:18px">ស្កេនដើម្បីកត់វត្តមាន</h2>
-        <button class="btn gray" style="display:block;margin:10px auto 0" onclick="window.print()">🖨️ បោះពុម្ព</button>
+        <button class="btn gray" style="display:block;margin:10px auto 0" onclick="printPart('pq')">🖨️ បោះពុម្ព</button>
       </div>
     </div>
   </div>
@@ -468,7 +506,7 @@ function closeToast() { $('toast').style.display = 'none'; }
 /* ===== Admin ===== */
 function openAdmin() {
   $('admin').style.display = 'block';
-  $('repDate').value = ymd(now()); $('repMonth').value = ymd(now()).slice(0, 7);
+  $('repDate').value = ymd(now()); $('repMonth').value = ymd(now()).slice(0, 7); $('tsMonth').value = ymd(now()).slice(0, 7);
   $('qrImg').src = 'https://api.qrserver.com/v1/create-qr-code/?size=440x440&margin=10&data=' + encodeURIComponent(PAGE_URL);
 }
 function closeAdmin() { $('admin').style.display = 'none'; init(); }
@@ -480,7 +518,7 @@ async function adminLogin() {
   adminOk = true; S = { ...DEF, ...s, maxShiftH: DEF.maxShiftH, restH: DEF.restH, minGapMin: DEF.minGapMin };
   $('adminLogin').style.display = 'none'; $('adminBody').style.display = '';
   $('setOff').value = S.allowOutOffsite === false ? '0' : '1';
-  loadReport(); loadMonth();
+  loadReport(); loadMonth(); fillSheetStaff();
 }
 
 async function loadReport() {
@@ -566,7 +604,7 @@ async function saveEdit() {
   await b.commit();
   $('editBox').style.display = 'none';
   toast('✅', 'បានកែ', r.name + (open ? '\nចូល ' + sdl(inTs) + ' · កំពុងធ្វើការ' : '\n' + sdl(inTs) + ' → ' + sdl(outTs) + '\nសរុប ' + dur((outTs - inTs) / 36e5)));
-  loadReport(); loadMonth();
+  loadReport(); loadMonth(); loadSheet();
 }
 async function delShift(key) {
   const r = report.rows.find(x => x.key === key); if (!r) return;
@@ -575,7 +613,7 @@ async function delShift(key) {
   b.update(db.collection('shifts').doc(key), { deleted: true, deletedAt: now() });
   if (st.open === key) b.set(STATE(r.staffId), { open: null }, { merge: true });
   await b.commit();
-  toast('🗑️', 'បានលុប', r.name); loadReport(); loadMonth();
+  toast('🗑️', 'បានលុប', r.name); loadReport(); loadMonth(); loadSheet();
 }
 
 async function forceOut(key, id) {
@@ -601,6 +639,57 @@ function exportCsv() {
   csvDownload([['ឈ្មោះ', 'ចូល', 'ចេញ', 'ម៉ោងថ្ងៃនេះ', 'ម៉ោងសរុបវេន', 'សម្គាល់'],
     ...report.rows.map(r => [r.name, ymd(r.inTs) + ' ' + hm(r.inTs), r.outTs ? ymd(r.outTs) + ' ' + hm(r.outTs) : (r.forgot ? '' : 'កំពុងធ្វើការ'), hcsv(overlapH(r, d0, d1)), r.hours ? hcsv(r.hours) : '', noteOf(r)]),
     ...report.noShift.map(n => [n, '', '', '0', '', 'មិនបានមក'])], `vattmean_${report.date}.csv`);
+}
+
+/* ===== តារាងវត្តមានប្រចាំខែ តាមបុគ្គលិក ===== */
+const DSHORT = ['អាទិត្យ','ចន្ទ','អង្គារ','ពុធ','ព្រហស្បតិ៍','សុក្រ','សៅរ៍'];
+const hhmm = h => { const m = Math.max(0, Math.round(Number(h) * 60)); return `${p2(Math.floor(m / 60))}h${p2(m % 60)}`; };   // 23h49
+const LATE_AFTER = 7 * 60;   // ពណ៌ក្រហម បើចូលក្រោយ 07:00 (សម្រាប់មើលតែប៉ុណ្ណោះ)
+let sheet = null;
+function printPart(c) { document.body.classList.add(c); window.print(); setTimeout(() => document.body.classList.remove(c), 500); }
+function fillSheetStaff() {
+  const sel = $('tsStaff'), keep = sel.value;
+  sel.innerHTML = '<option value="">— ជ្រើសបុគ្គលិក —</option>' + Object.entries(staff).sort((a, b) => a[1].name.localeCompare(b[1].name))
+    .map(([id, v]) => `<option value="${id}">${v.name}${v.active === false ? ' (បិទ)' : ''}</option>`).join('');
+  if (keep && staff[keep]) sel.value = keep;
+}
+async function loadSheet() {
+  const id = $('tsStaff').value, ym = $('tsMonth').value;
+  if (!adminOk || !id || !ym) return;
+  const [y, m] = ym.split('-').map(Number), nd = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const m0 = dayStart(ym + '-01'), m1 = m0 + nd * 864e5;
+  const q = await db.collection('shifts').where('staffId', '==', id).get();
+  const list = []; q.forEach(c => { const v = c.data(); if (!v.deleted && v.inTs < m1 && endOf(v) >= m0 - 864e5) list.push(v); });
+  list.sort((a, b) => a.inTs - b.inTs);
+  const rows = []; let tot = 0, cnt = 0, mor = 0, nig = 0;
+  for (let i = 0; i < nd; i++) {
+    const d0 = m0 + i * 864e5, wd = pp(d0).getUTCDay();
+    const am = list.some(v => overlapH(v, d0 + 7 * 36e5, d0 + 19 * 36e5) >= 2);
+    const pm = list.some(v => overlapH(v, d0 + 19 * 36e5, d0 + 31 * 36e5) >= 2);
+    const ins = list.filter(v => v.inTs >= d0 && v.inTs < d0 + 864e5);
+    ins.forEach(v => { cnt++; if (v.outTs) tot += (v.outTs - v.inTs) / 36e5; });
+    if (am) mor++; if (pm) nig++;
+    rows.push({ d0, wd, am, pm, ins });
+  }
+  sheet = { id, ym, name: staff[id].name, rows, tot, cnt };
+  $('sheetTitle').textContent = `ឈ្មោះ៖ ${staff[id].name} · ខែ${MONTHS[m - 1]} ឆ្នាំ${kh(y)}`;
+  const cellIn = v => { const late = (pp(v.inTs).getUTCHours() * 60 + pp(v.inTs).getUTCMinutes()) > LATE_AFTER; return `<span class="tin ${late ? 'late' : ''}">${hm(v.inTs)}</span>`; };
+  const cellOut = v => v.outTs ? `<span class="tout">${hm(v.outTs)}</span>` + (ymd(v.outTs) !== ymd(v.inTs) ? ` <span class="muted" style="font-size:11px">${p2(pp(v.outTs).getUTCDate())}/${p2(pp(v.outTs).getUTCMonth() + 1)}</span>` : '') : (v.forgot ? '⚠️' : '<span class="muted">កំពុងធ្វើ</span>');
+  const cellH = v => v.outTs ? hhmm((v.outTs - v.inTs) / 36e5) : '';
+  const lines = (r, f) => r.ins.map(f).join('<br>');
+  $('sheetWrap').innerHTML = `<table class="ts"><thead><tr><th>ថ្ងៃ</th><th>ព្រឹក</th><th>យប់</th><th>ម៉ោងចូល</th><th>ម៉ោងចេញ</th><th>ចំនួនម៉ោង</th><th>ហត្ថលេខា</th><th>ផ្សេងៗ</th></tr></thead><tbody>` +
+    rows.map(r => `<tr class="${r.wd === 0 || r.wd === 6 ? 'we' : ''}"><td class="d"><b>${pp(r.d0).getUTCDate()}/${m}</b>${DSHORT[r.wd]}</td>` +
+      `<td><span class="tk ${r.am ? 'on' : ''}">${r.am ? '✓' : ''}</span></td><td><span class="tk ${r.pm ? 'on' : ''}">${r.pm ? '✓' : ''}</span></td>` +
+      `<td>${lines(r, cellIn)}</td><td>${lines(r, cellOut)}</td><td class="hr">${lines(r, cellH)}</td><td style="min-width:70px"></td><td style="font-size:11px">${lines(r, noteOf)}</td></tr>`).join('') +
+    `</tbody><tfoot><tr><td>សរុប</td><td style="text-align:center">${mor}</td><td style="text-align:center">${nig}</td><td colspan="2">${cnt} ដង</td><td>${hhmm(tot)}</td><td colspan="2"></td></tr></tfoot></table>`;
+}
+function exportSheet() {
+  if (!sheet) return;
+  csvDownload([['ថ្ងៃ', 'ព្រឹក', 'យប់', 'ម៉ោងចូល', 'ម៉ោងចេញ', 'ចំនួនម៉ោង', 'ផ្សេងៗ'],
+    ...sheet.rows.map(r => [`${pp(r.d0).getUTCDate()}/${pp(r.d0).getUTCMonth() + 1} ${DSHORT[r.wd]}`, r.am ? '✓' : '', r.pm ? '✓' : '',
+      r.ins.map(v => hm(v.inTs)).join(' / '), r.ins.map(v => v.outTs ? ymd(v.outTs) + ' ' + hm(v.outTs) : '').join(' / '),
+      r.ins.map(v => v.outTs ? hhmm((v.outTs - v.inTs) / 36e5) : '').join(' / '), r.ins.map(noteOf).filter(Boolean).join(' / ')]),
+    ['សរុប', '', '', sheet.cnt + ' ដង', '', hhmm(sheet.tot), '']], `vattmean_${sheet.name}_${sheet.ym}.csv`);
 }
 
 /* ===== សរុបប្រចាំខែ (បំបែកម៉ោងតាមថ្ងៃ) ===== */

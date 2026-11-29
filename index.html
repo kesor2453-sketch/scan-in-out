@@ -644,7 +644,7 @@ async function doPunch(id, st, mode, src) {
     if (mode === 'out') return { type: 'none', msg: '⚠️ ' + st.name + ' មិនមានវេនកំពុងបើកទេ' };
     if (!ipOk) throw notWifi;
     const inDist = await requireLoc(branchOf(myIp));
-    if (mode === 'in') {
+    if (mode === 'in' && src === 'auto') {   // បើកទំព័រ (មិនមែនភ្ជាប់ WiFi ថ្មី) → កុំស្កេនចូលវិញភ្លាមក្រោយចេញវេន
       const last = await shiftOf(state.last);
       if (last && last.outTs && (t - last.outTs) / 36e5 < Number(S.restH || 0))
         return { type: 'rest', msg: st.name + ' ទើបចេញវេន ' + sdl(last.outTs) + ' — មិនស្កេនចូលអូតូ' };

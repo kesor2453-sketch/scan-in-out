@@ -565,14 +565,26 @@ async function init() {
 }
 
 async function shiftOf(key) { if (!key) return null; const s = await db.collection('shifts').doc(key).get(); return s.exists && !s.data().deleted ? eff({ key, ...s.data() }, key) : null; }
+/* រកវេនកំពុងបើកពិតប្រាកដពីតារាង shifts (មិនពឹងតែ state) ហើយជួសជុល state បើខុស */
+async function findOpen(id, hint) {
+  const q = await db.collection('shifts').where('staffId', '==', id).get();
+  let best = null, last = null;
+  q.forEach(c => { const v = eff({ key: c.id, ...c.data() }, c.id); if (v.deleted) return;
+    if (!last || v.inTs > last.inTs) last = v;
+    if (!v.outTs && !v.forgot && (!best || v.inTs > best.inTs)) best = v; });
+  const fix = {};
+  if ((best ? best.key : null) !== (hint.open || null)) fix.open = best ? best.key : null;
+  if (last && last.key !== hint.last) fix.last = last.key;
+  if (Object.keys(fix).length) STATE(id).set(fix, { merge: true }).catch(() => {});
+  return { open: best, last };
+}
 async function stateOf(id) { const s = await STATE(id).get(); return s.exists ? s.data() : {}; }
 
 async function onStaff() {
   const id = $('staff').value;
   cur = { open: null, last: null }; renderToday();
   if (!id) return;
-  const st = await stateOf(id);
-  cur = { open: await shiftOf(st.open), last: await shiftOf(st.last) };
+  cur = await findOpen(id, await stateOf(id));
   if (cur.open && cur.open.outTs) { cur.last = cur.open; cur.open = null; }   // ស្កេនចេញអូតូរួច
   renderToday();
   loadMySheet();
@@ -629,7 +641,9 @@ async function doPunch(id, st, mode, src) {
   const t = now();
   const notWifi = new Error('❌ មិនមែន WiFi កន្លែងធ្វើការទេ (IP ' + (myIp || '?') + ')។ សូមភ្ជាប់ WiFi កន្លែងធ្វើការ ហើយបិទ Mobile Data / VPN');
   const state = await stateOf(id);
-  let open = await shiftOf(state.open);
+  const found = await findOpen(id, state);
+  let open = found.open;
+  if (found.open) state.open = found.open.key; if (found.last) state.last = found.last.key;
   if (open && open.outTs) open = null;      // បានស្កេនចេញអូតូ (ចេញពីទីតាំងលើស ៣០ នាទី)
 
   // វេនបើកយូរពេក → ភ្លេចស្កេនចេញ
@@ -652,7 +666,9 @@ async function doPunch(id, st, mode, src) {
     const ref = db.collection('shifts').doc();
     const ok = await db.runTransaction(async tx => {        // ការពារស្កេនជាន់
       const cs = await tx.get(STATE(id));
-      if (cs.exists && cs.data().open) return false;
+      const ok0 = cs.exists && cs.data().open;
+      if (ok0) { const od = await tx.get(db.collection('shifts').doc(cs.data().open)); const o = od.exists && od.data();
+        if (o && !o.outTs && !o.forgot && !o.deleted && !leftDue(o)) return false; }   // មានវេនបើកពិតមែន
       tx.set(ref, { staffId: id, name: st.name, inTs: t, inDate: ymd(t), ipIn: myIp, branchId: (branchOf(myIp) || {}).id || '', branch: (branchOf(myIp) || {}).name || '', inDist, device: (src === 'shortcut' ? 'Shortcut ' : '') + device });
       tx.set(STATE(id), { open: ref.id, last: ref.id }, { merge: true });
       return true;

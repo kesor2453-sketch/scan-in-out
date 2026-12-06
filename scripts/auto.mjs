@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 const PROJECT = 'scan-in-out-7b5e6';
 const KEY = process.env.FIREBASE_API_KEY || 'AIzaSyBm5LnQ8QIpYrFdHjI2OM_pEYYi0G3JP1k';
 const B = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
+const ASK_H = 4;   // ត្រឡប់មកវិញលើស ៤ ម៉ោង = វេនថ្មីដោយខ្លួនឯង
 const LEAVE_MIN = 30, MAX_SHIFT_H = 168, DRY = process.argv.includes('--dry');
 const NOW = Date.now();
 
@@ -90,7 +91,8 @@ async function main() {
           if (dist > Number(br.loc.r || 150) + TOL) { msg = `ក្រៅទីតាំង ${dist}m`; continue; }
         }
         if (open && open.leftAt) {
-          if (mode === 'new') {                          // ជ្រើស «ចូលធ្វើការថ្មី» → បិទវេនចាស់នៅម៉ោងចេញពីទីតាំង
+          const away = t - open.leftAt;
+          if (mode === 'new' || (mode !== 'continue' && away >= LEAVE_MIN * 60000)) {   // «ចូលថ្មី» ឬ ហួស ៣០ នាទី មិនបានជ្រើស → បិទវេនចាស់នៅម៉ោងចេញពីទីតាំង
             const hours = ((open.leftAt - open.inTs) / 36e5).toFixed(2);
             await patch(`/shifts/${open.id}`, { outTs: open.leftAt, hours, autoOut: true, offsite: true });
             Object.assign(open, { outTs: open.leftAt, hours, autoOut: true });
@@ -100,7 +102,7 @@ async function main() {
         } else if (open) { msg = 'កំពុងក្នុងវេនរួចហើយ'; continue; }
         if (!openOf(id) && mode === 'continue') {      // «បន្តវេនចាស់» → បើកវេនដែលបានបិទអូតូឡើងវិញ (ក្នុង ២៤ ម៉ោង)
           const last = lastOf(id);
-          if (last && last.autoOut && last.outTs && t - last.outTs < 24 * 36e5) {
+          if (last && last.autoOut && last.outTs && t - last.outTs < ASK_H * 36e5) {
             await patch(`/shifts/${last.id}`, {}, ['outTs', 'hours', 'autoOut', 'offsite', 'leftAt']);
             Object.assign(last, { outTs: null, hours: null, autoOut: false, leftAt: null });
             await setState(id, { open: last.id, last: last.id });

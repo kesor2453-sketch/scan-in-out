@@ -199,6 +199,7 @@
       <div><span>🔴 ចេញ</span><b id="tOut">--:--</b></div>
     </div>
     <div class="stt" id="tStatus"></div>
+    <button class="btn gray block" id="contBtn" style="display:none;margin-top:12px" onclick="continueShift()">↩️ បន្តម៉ោង (បន្តវេនចាស់)</button>
   </div>
 
   <div class="card" id="myCard" style="display:none">
@@ -236,7 +237,7 @@
           <li><b>Wait</b> → 10 seconds</li>
           <li><b>Get File</b> → <code>scanout.txt</code> ក្នុង Shortcuts folder · បិទ <b>Error If Not Found</b></li>
           <li><b>Get Time Between Dates</b> → រវាង <b>File</b> និង <b>Current Date</b> ជា <b>Minutes</b></li>
-          <li><b>If</b> → Time Between Dates → <b>is between</b> <code>31</code> និង <code>720</code></li>
+          <li><b>If</b> → Time Between Dates → <b>is between</b> <code>31</code> និង <code>240</code> (លើស ៤ ម៉ោង = វេនថ្មីដោយខ្លួនឯង)</li>
           <li>&nbsp;&nbsp;ក្នុង If: <b>Choose from Menu</b> → Prompt <code>ត្រឡប់មកវិញលើស ៣០ នាទី</code> → ជម្រើស <code>↩️ បន្តវេនចាស់</code> និង <code>🆕 ចូលធ្វើការថ្មី</code></li>
           <li>&nbsp;&nbsp;ក្រោម ↩️: <b>Text</b> <code>continue</code> → <b>Set Variable</b> ឈ្មោះ <code>Mode</code></li>
           <li>&nbsp;&nbsp;ក្រោម 🆕: <b>Text</b> <code>new</code> → <b>Set Variable</b> <code>Mode</code></li>
@@ -439,7 +440,7 @@ setInterval(tick, 1000); tick();
 
 /* ម៉ោងនៃវេនមួយ ដែលធ្លាក់ក្នុងចន្លោះ [a, b) */
 /* ចេញពីទីតាំង + ដាច់ WiFi → កត់ leftAt · បើមិនត្រឡប់មកវិញក្នុង ៣០ នាទី = ស្កេនចេញអូតូ នៅម៉ោង leftAt */
-const LEAVE_MIN = 30;
+const LEAVE_MIN = 30, ASK_H = 4;   // ត្រឡប់មកវិញក្នុង ៤ ម៉ោង → សួរ · លើស ៤ ម៉ោង → វេនថ្មី
 const leftDue = v => !v.outTs && !v.forgot && v.leftAt && now() - v.leftAt >= LEAVE_MIN * 60000;
 const persisted = {};
 function eff(v, key) {     // បម្លែងវេនដែលហួស ៣០ នាទី ទៅជាបានស្កេនចេញ (ហើយរក្សាទុកក្នុង DB)
@@ -583,15 +584,17 @@ async function shiftOf(key) { if (!key) return null; const s = await db.collecti
 /* រកវេនកំពុងបើកពិតប្រាកដពីតារាង shifts (មិនពឹងតែ state) ហើយជួសជុល state បើខុស */
 async function findOpen(id, hint) {
   const q = await db.collection('shifts').where('staffId', '==', id).get();
-  let best = null, last = null;
-  q.forEach(c => { const v = eff({ key: c.id, ...c.data() }, c.id); if (v.deleted) return;
+  let best = null, last = null; const all = [];
+  q.forEach(c => { const v = eff({ key: c.id, ...c.data() }, c.id); if (v.deleted) return; all.push(v);
     if (!last || v.inTs > last.inTs) last = v;
     if (!v.outTs && !v.forgot && (!best || v.inTs > best.inTs)) best = v; });
   const fix = {};
   if ((best ? best.key : null) !== (hint.open || null)) fix.open = best ? best.key : null;
   if (last && last.key !== hint.last) fix.last = last.key;
   if (Object.keys(fix).length) STATE(id).set(fix, { merge: true }).catch(() => {});
-  return { open: best, last };
+  all.sort((a, b) => b.inTs - a.inTs);
+  const prev = best ? all.find(v => v.inTs < best.inTs) || null : null;
+  return { open: best, last, prev };
 }
 async function stateOf(id) { const s = await STATE(id).get(); return s.exists ? s.data() : {}; }
 
@@ -600,17 +603,38 @@ async function onStaff() {
   cur = { open: null, last: null }; renderToday();
   if (!id) return;
   cur = await findOpen(id, await stateOf(id));
-  if (cur.open && cur.open.outTs) { cur.last = cur.open; cur.open = null; }   // ស្កេនចេញអូតូរួច
+  if (cur.open && cur.open.outTs) { cur.last = cur.open; cur.open = null; cur.prev = null; }   // ស្កេនចេញអូតូរួច
   renderToday();
   loadMySheet();
 }
 
+/* អាចបន្តវេនចាស់បានទេ? (វេនដែលបិទអូតូ ពេលចេញពីទីតាំង) */
+function contTarget() {
+  if (!cur.open && cur.last && cur.last.autoOut && cur.last.outTs && now() - cur.last.outTs < 24 * 36e5) return { reopen: cur.last };
+  if (cur.open && cur.prev && cur.prev.autoOut && cur.prev.outTs && cur.open.inTs - cur.prev.outTs < 24 * 36e5) return { reopen: cur.prev, drop: cur.open };
+  return null;
+}
+async function continueShift() {
+  const c = contTarget(); if (!c) return;
+  const id = $('staff').value, st = staff[id], pin = en($('pin').value);
+  if (!pin || !(await pinOk(st, pin))) return toast('❌', 'PIN មិនត្រឹមត្រូវ', 'សូមវាយ PIN ខាងលើ');
+  const R = c.reopen;
+  if (!confirm(`↩️ បន្តវេនចាស់?\nចូល ${sdl(R.inTs)} · បិទអូតូ ${sdl(R.outTs)}` + (c.drop ? `\nវេនថ្មី (ចូល ${sdl(c.drop.inTs)}) នឹងត្រូវបញ្ចូលទៅវេនចាស់` : '') + '\nម៉ោងនៅក្រៅទីតាំង នឹងរាប់ជាម៉ោងធ្វើការ')) return;
+  const FV = firebase.firestore.FieldValue, b = db.batch();
+  b.update(db.collection('shifts').doc(R.key), { outTs: FV.delete(), hours: FV.delete(), autoOut: FV.delete(), offsite: FV.delete(), leftAt: FV.delete(), continued: true });
+  if (c.drop) b.update(db.collection('shifts').doc(c.drop.key), { deleted: true, deletedAt: now(), mergedInto: R.key });
+  b.set(STATE(id), { open: R.key, last: R.key }, { merge: true });
+  await b.commit();
+  toast('↩️', 'បានបន្តវេនចាស់', `${st.name}\nចូល ${sdl(R.inTs)} · កំពុងធ្វើការ`);
+  onStaff();
+}
 function renderToday() {
   const btn = $('punchBtn'), id = $('staff').value;
   $('todayCard').style.display = id ? '' : 'none';
   $('autoCard').style.display = id ? '' : 'none';
   $('myCard').style.display = id ? '' : 'none';
   const o = cur.open, l = cur.last;
+  $('contBtn').style.display = contTarget() ? '' : 'none';
   if (o) {
     $('cardTitle').textContent = '🟢 កំពុងក្នុងវេន';
     $('tIn').textContent = sd(o.inTs); $('tOut').textContent = '--:--';
@@ -641,7 +665,7 @@ async function punch(mode, src) {
     myIp = await getIp(); ipOk = !!myIp && ipList().includes(myIp);
     let choice = '';
     const L = cur.last;
-    if (mode !== 'out' && !cur.open && ipOk && L && L.autoOut && L.outTs && now() - L.outTs < 24 * 36e5)
+    if (mode !== 'out' && !cur.open && ipOk && L && L.autoOut && L.outTs && now() - L.outTs < ASK_H * 36e5)
       choice = confirm(`ដាច់ WiFi លើស ${LEAVE_MIN} នាទី (ចេញ ${sdl(L.outTs)})\n\nចុច OK = ↩️ បន្តវេនចាស់ (ចូល ${sdl(L.inTs)})\nចុច Cancel = 🆕 ចូលធ្វើការថ្មី`) ? 'continue' : 'new';
     const r = await doPunch(id, st, mode, src, choice);
     if ($('remember').checked) { ls.set('att_staff', id); ls.set('att_pin', pin); } else { ls.del('att_staff'); ls.del('att_pin'); }

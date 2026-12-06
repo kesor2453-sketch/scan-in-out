@@ -211,27 +211,33 @@
 
   <div class="card" id="autoCard" style="display:none">
     <details>
-      <summary style="cursor:pointer"><h3 style="margin:0">📲 ស្កេនអូតូតាម WiFi (iPhone) <span class="muted" style="font-weight:400;margin-left:auto">▾</span></h3></summary>
-      <p class="muted" style="margin-top:10px">រៀបចំម្តងគត់ក្នុងកម្មវិធី <b>Shortcuts</b>។ ត្រូវស្កេនដោយដៃម្តងសិន ហើយប្រើ <b>Safari</b>។</p>
+      <summary style="cursor:pointer"><h3 style="margin:0">📲 ស្កេនអូតូ ដោយមិនបាច់បើកទំព័រ (iPhone) <span class="muted" style="font-weight:400;margin-left:auto">▾</span></h3></summary>
+      <p class="muted" style="margin-top:10px">ភ្ជាប់ WiFi + នៅទីតាំង → <b>ស្កេនចូលអូតូ</b>។ ដាច់ WiFi + ចេញពីទីតាំង <b>៣០ នាទី</b> → <b>ស្កេនចេញអូតូ</b> (កត់ម៉ោងចេញពីទីតាំងដំបូង)។ ប្រព័ន្ធកត់ត្រាក្នុងរយៈពេល ៥-១០ នាទី។</p>
+      <p class="muted" style="margin-top:6px">⚠️ ត្រូវជ្រើសឈ្មោះ និងវាយ PIN ខាងលើសិន ទើបចម្លងកូដ។ កូដមាន PIN របស់អ្នក — កុំឲ្យអ្នកដទៃ។</p>
       <div class="grid2" style="margin:12px 0">
-        <button class="btn green" onclick="copyLink('in')">📋 លីង «ចូល»</button>
-        <button class="btn orange" onclick="copyLink('out')">📋 លីង «ចេញ»</button>
+        <button class="btn" onclick="copySc('url')">🔗 ចម្លង URL</button>
+        <button class="btn gray" onclick="copySc('help')">❓ ជំនួយ</button>
+        <button class="btn green" onclick="copySc('join')">📋 កូដ «ចូល»</button>
+        <button class="btn orange" onclick="copySc('leave')">📋 កូដ «ចេញ»</button>
       </div>
       <div style="font-size:14px;line-height:1.8;background:#f8fafc;border-radius:14px;padding:12px 14px">
-        <b>A. ស្កេនចូល ពេលភ្ជាប់ WiFi</b>
+        <b>A. ស្កេនចូល — Automation «Wi-Fi Is Joined»</b>
         <ol style="padding-left:20px">
-          <li><b>Shortcuts</b> → <b>Automation</b> → <b>+</b> → <b>Wi-Fi</b></li>
-          <li>ជ្រើស <b>WiFi របស់គ្រប់សាខា</b> (អាចធីកច្រើន) → <b>Is Joined</b> → <b>Run Immediately</b> → <b>Create New Shortcut</b></li>
-          <li>បន្ថែម <b>Wait</b> 5 seconds → <b>Open URLs</b> → បិទភ្ជាប់លីង «ចូល»</li>
+          <li>Shortcuts → <b>Automation</b> → <b>+</b> → <b>Wi-Fi</b> → ធីក WiFi គ្រប់សាខា → <b>Is Joined</b> → <b>Run Immediately</b> → <b>Create New Shortcut</b></li>
+          <li><b>Wait</b> → 10 seconds</li>
+          <li><b>Get Current IP Address</b> → ប្តូរ <b>Local</b> ជា <b>External</b></li>
+          <li><b>Get Current Location</b></li>
+          <li><b>Text</b> → បិទភ្ជាប់ <b>កូដ «ចូល»</b> → ជ្រើសពាក្យ <code>IP</code> លុប ហើយដាក់ variable <b>Current IP Address</b>។ ពាក្យ <code>LAT</code> → <b>Current Location</b> រួចចុចវា ជ្រើស <b>Latitude</b>។ ពាក្យ <code>LNG</code> → <b>Current Location</b> → <b>Longitude</b></li>
+          <li><b>Get Contents of URL</b> → បិទភ្ជាប់ <b>URL</b> → ចុច ▸ → Method: <b>POST</b> → Headers: <code>Content-Type</code> = <code>application/json</code> → Request Body: <b>File</b> → ជ្រើស <b>Text</b></li>
         </ol>
-        <b>B. ស្កេនចេញអូតូ ពេលដាច់ WiFi</b>
+        <b>B. ស្កេនចេញ — Automation «Wi-Fi Is Disconnected»</b>
         <ol style="padding-left:20px">
-          <li>Automation → <b>+</b> → <b>Wi-Fi</b> → ធីក WiFi គ្រប់សាខា → <b>Is Disconnected</b> → <b>Run Immediately</b></li>
-          <li>បន្ថែម <b>Open URLs</b> → លីង «ចេញ» (មិនបាច់ Choose from Menu ទេ)</li>
-          <li>ប្រព័ន្ធកត់ម៉ោងចេញពីទីតាំង។ បើមិនត្រឡប់មកវិញក្នុង <b>៣០ នាទី</b> → ស្កេនចេញអូតូ នៅម៉ោងចេញដំបូង។ បើត្រឡប់មកវិញ (ភ្ជាប់ WiFi) → វេនបន្ត។</li>
+          <li>Automation → <b>+</b> → <b>Wi-Fi</b> → WiFi គ្រប់សាខា → <b>Is Disconnected</b> → <b>Run Immediately</b></li>
+          <li>ធ្វើដូច A ជំហាន ២-៦ ដែរ ប៉ុន្តែប្រើ <b>កូដ «ចេញ»</b></li>
         </ol>
         <b>📍 Location</b>
-        <p>Settings → Safari → <b>Location</b> → <b>Allow</b> (ឬពេលទំព័រសួរ ចុច <b>Allow</b>) ដើម្បីកុំឲ្យសួររាល់ដង។</p>
+        <p>ពេល Shortcuts សួរសិទ្ធិ Location ចុច <b>Allow</b> (Always Allow)។</p>
+        <p class="muted">Automation ចាស់ដែលប្រើ «Open URLs» សូមលុបចោល ឬជំនួសដោយជំហានខាងលើ។</p>
       </div>
     </details>
   </div>
@@ -713,6 +719,19 @@ async function doPunch(id, st, mode, src) {
   return { type: 'out', msg: `${st.name}\nចូល ${sdl(open.inTs)} → ចេញ ${sdl(t)}\nធ្វើការសរុប ${dur(hours)}` + (offsite ? '\n(ចេញពេលដាច់ WiFi)' : '') };
 }
 
+const SC_URL = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/clock?key=${firebaseConfig.apiKey}`;
+async function copySc(kind) {
+  if (kind === 'help') return toast('📲', 'របៀបប្រើ', 'ចម្លង URL និងកូដ ម្តងមួយៗ\nហើយបិទភ្ជាប់ក្នុង Shortcuts តាមជំហាន A និង B ខាងក្រោម');
+  let text = SC_URL;
+  if (kind !== 'url') {
+    const id = $('staff').value, pin = en($('pin').value);
+    if (!id || !pin) return toast('⚠️', 'ខ្វះព័ត៌មាន', 'សូមជ្រើសឈ្មោះ និងវាយ PIN ខាងលើសិន');
+    if (!(await pinOk(staff[id], pin))) return toast('❌', 'PIN មិនត្រឹមត្រូវ', 'សូមពិនិត្យ PIN ម្តងទៀត');
+    text = JSON.stringify({ fields: { type: { stringValue: kind }, staffId: { stringValue: id }, pin: { stringValue: pin }, ip: { stringValue: 'IP' }, lat: { stringValue: 'LAT' }, lng: { stringValue: 'LNG' } } });
+  }
+  try { await navigator.clipboard.writeText(text); toast('📋', 'បានចម្លង', kind === 'url' ? 'URL សម្រាប់ «Get Contents of URL»' : `កូដ «${kind === 'join' ? 'ចូល' : 'ចេញ'}» សម្រាប់ «Text»\nកុំភ្លេចប្តូរ IP, LAT, LNG ជា variable`); }
+  catch (e) { prompt('ចម្លងអក្សរនេះ៖', text); }
+}
 async function copyLink(mode) {
   const link = PAGE_URL + '?auto=' + mode;
   try { await navigator.clipboard.writeText(link); toast('📋', 'បានចម្លង', `លីង «${mode === 'in' ? 'ចូល' : 'ចេញ'}»\n${link}\nបិទភ្ជាប់ក្នុង Open URLs នៃ Shortcuts`); }

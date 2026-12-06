@@ -66,6 +66,7 @@ async function main() {
   // វេនថ្មីៗ (បើកអាចមានតែក្នុង ៧ ថ្ងៃចុងក្រោយ)
   const shifts = await query({ from: [{ collectionId: 'shifts' }],
     where: { fieldFilter: { field: { fieldPath: 'inTs' }, op: 'GREATER_THAN_OR_EQUAL', value: { integerValue: String(NOW - (MAX_SHIFT_H + 24) * 36e5) } } } });
+  const lastOf = id => shifts.filter(v => v.staffId === id && !v.deleted).sort((a, b) => b.inTs - a.inTs)[0] || null;
   const openOf = id => shifts.filter(v => v.staffId === id && !v.deleted && !v.outTs && !v.forgot).sort((a, b) => b.inTs - a.inTs)[0] || null;
   const setState = (id, o) => patch(`/state/${id}`, o);
 
@@ -73,6 +74,7 @@ async function main() {
   const events = (await list('clock')).filter(e => e.type === 'join' || e.type === 'leave').sort((a, b) => a.created - b.created);
   for (const e of events) {
     const t = e.created, id = String(e.staffId || '').trim(), st = staff[id], pin = en(e.pin);
+    const mode = String(e.mode || '').trim().toLowerCase();   // continue | new | ''
     const ip = String(e.ip || '').trim(), lat = num(e.lat), lng = num(e.lng), pos = lat !== null && lng !== null ? { lat, lng } : null;
     let msg = '';
     try {
@@ -87,10 +89,24 @@ async function main() {
           dist = Math.round(distM(pos, br.loc));
           if (dist > Number(br.loc.r || 150) + TOL) { msg = `ក្រៅទីតាំង ${dist}m`; continue; }
         }
-        if (open && open.leftAt) {                       // ត្រឡប់មកវិញ → វេនបន្ត
-          await patch(`/shifts/${open.id}`, {}, ['leftAt']); open.leftAt = null; msg = 'ត្រឡប់មកវិញ'; continue;
+        if (open && open.leftAt) {
+          if (mode === 'new') {                          // ជ្រើស «ចូលធ្វើការថ្មី» → បិទវេនចាស់នៅម៉ោងចេញពីទីតាំង
+            const hours = ((open.leftAt - open.inTs) / 36e5).toFixed(2);
+            await patch(`/shifts/${open.id}`, { outTs: open.leftAt, hours, autoOut: true, offsite: true });
+            Object.assign(open, { outTs: open.leftAt, hours, autoOut: true });
+          } else {                                       // ត្រឡប់មកវិញ / «បន្តវេនចាស់» → វេនបន្ត
+            await patch(`/shifts/${open.id}`, {}, ['leftAt']); open.leftAt = null; msg = '↩️ ត្រឡប់មកវិញ · វេនបន្ត'; continue;
+          }
+        } else if (open) { msg = 'កំពុងក្នុងវេនរួចហើយ'; continue; }
+        if (!openOf(id) && mode === 'continue') {      // «បន្តវេនចាស់» → បើកវេនដែលបានបិទអូតូឡើងវិញ (ក្នុង ២៤ ម៉ោង)
+          const last = lastOf(id);
+          if (last && last.autoOut && last.outTs && t - last.outTs < 24 * 36e5) {
+            await patch(`/shifts/${last.id}`, {}, ['outTs', 'hours', 'autoOut', 'offsite', 'leftAt']);
+            Object.assign(last, { outTs: null, hours: null, autoOut: false, leftAt: null });
+            await setState(id, { open: last.id, last: last.id });
+            msg = `↩️ បន្តវេនចាស់ (ចូល ${hm(last.inTs)})`; continue;
+          }
         }
-        if (open) { msg = 'កំពុងក្នុងវេនរួចហើយ'; continue; }
         const fields = { staffId: id, name: st.name, inTs: t, inDate: ymd(t), ipIn: ip, branchId: br.id, branch: br.name, inDist: dist, device: 'Shortcut (auto)' };
         const r = await create('shifts', fields);
         const key = r.name ? r.name.split('/').pop() : 'dry';

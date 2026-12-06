@@ -221,19 +221,28 @@
         <button class="btn orange" onclick="copySc('leave')">📋 កូដ «ចេញ»</button>
       </div>
       <div style="font-size:14px;line-height:1.8;background:#f8fafc;border-radius:14px;padding:12px 14px">
-        <b>A. ស្កេនចូល — Automation «Wi-Fi Is Joined»</b>
+        <b>B. ស្កេនចេញ — Automation «Wi-Fi Is Disconnected»</b> <span class="muted">(ធ្វើមុន)</span>
         <ol style="padding-left:20px">
-          <li>Shortcuts → <b>Automation</b> → <b>+</b> → <b>Wi-Fi</b> → ធីក WiFi គ្រប់សាខា → <b>Is Joined</b> → <b>Run Immediately</b> → <b>Create New Shortcut</b></li>
-          <li><b>Wait</b> → 10 seconds</li>
+          <li>Automation → <b>+</b> → <b>Wi-Fi</b> → ធីក WiFi គ្រប់សាខា → <b>Is Disconnected</b> → <b>Run Immediately</b> → <b>Create New Shortcut</b></li>
           <li><b>Get Current IP Address</b> → ប្តូរ <b>Local</b> ជា <b>External</b></li>
           <li><b>Get Current Location</b></li>
-          <li><b>Text</b> → បិទភ្ជាប់ <b>កូដ «ចូល»</b> → ជ្រើសពាក្យ <code>IP</code> លុប ហើយដាក់ variable <b>Current IP Address</b>។ ពាក្យ <code>LAT</code> → <b>Current Location</b> រួចចុចវា ជ្រើស <b>Latitude</b>។ ពាក្យ <code>LNG</code> → <b>Current Location</b> → <b>Longitude</b></li>
-          <li><b>Get Contents of URL</b> → បិទភ្ជាប់ <b>URL</b> → ចុច ▸ → Method: <b>POST</b> → Headers: <code>Content-Type</code> = <code>application/json</code> → Request Body: <b>File</b> → ជ្រើស <b>Text</b></li>
+          <li><b>Text</b> → បិទភ្ជាប់ <b>កូដ «ចេញ»</b> → ប្តូរ <code>IP</code> = <b>Current IP Address</b>, <code>LAT</code> = <b>Current Location › Latitude</b>, <code>LNG</code> = <b>Current Location › Longitude</b></li>
+          <li><b>Get Contents of URL</b> → បិទភ្ជាប់ <b>URL</b> → ▸ → Method <b>POST</b> → Headers <code>Content-Type</code> = <code>application/json</code> → Request Body <b>File</b> → <b>Text</b></li>
+          <li><b>Date</b> (Current Date) → <b>Save File</b> → Save to <b>Shortcuts</b> folder · ឈ្មោះ <code>scanout.txt</code> · បិទ <b>Ask Where to Save</b> · បើក <b>Overwrite If File Exists</b></li>
         </ol>
-        <b>B. ស្កេនចេញ — Automation «Wi-Fi Is Disconnected»</b>
+        <b>A. ស្កេនចូល — Automation «Wi-Fi Is Joined»</b>
         <ol style="padding-left:20px">
-          <li>Automation → <b>+</b> → <b>Wi-Fi</b> → WiFi គ្រប់សាខា → <b>Is Disconnected</b> → <b>Run Immediately</b></li>
-          <li>ធ្វើដូច A ជំហាន ២-៦ ដែរ ប៉ុន្តែប្រើ <b>កូដ «ចេញ»</b></li>
+          <li>Automation → <b>+</b> → <b>Wi-Fi</b> → WiFi គ្រប់សាខា → <b>Is Joined</b> → <b>Run Immediately</b> → <b>Create New Shortcut</b></li>
+          <li><b>Wait</b> → 10 seconds</li>
+          <li><b>Get File</b> → <code>scanout.txt</code> ក្នុង Shortcuts folder · បិទ <b>Error If Not Found</b></li>
+          <li><b>Get Time Between Dates</b> → រវាង <b>File</b> និង <b>Current Date</b> ជា <b>Minutes</b></li>
+          <li><b>If</b> → Time Between Dates → <b>is between</b> <code>31</code> និង <code>720</code></li>
+          <li>&nbsp;&nbsp;ក្នុង If: <b>Choose from Menu</b> → Prompt <code>ត្រឡប់មកវិញលើស ៣០ នាទី</code> → ជម្រើស <code>↩️ បន្តវេនចាស់</code> និង <code>🆕 ចូលធ្វើការថ្មី</code></li>
+          <li>&nbsp;&nbsp;ក្រោម ↩️: <b>Text</b> <code>continue</code> → <b>Set Variable</b> ឈ្មោះ <code>Mode</code></li>
+          <li>&nbsp;&nbsp;ក្រោម 🆕: <b>Text</b> <code>new</code> → <b>Set Variable</b> <code>Mode</code></li>
+          <li>ក្រោយ <b>End If</b>: <b>Get Current IP Address</b> (External) → <b>Get Current Location</b></li>
+          <li><b>Text</b> → <b>កូដ «ចូល»</b> → ប្តូរ <code>IP</code>, <code>LAT</code>, <code>LNG</code> ដូច B · ប្តូរ <code>MODE</code> = variable <b>Mode</b></li>
+          <li><b>Get Contents of URL</b> → ដូច B ជំហាន ៥</li>
         </ol>
         <b>📍 Location</b>
         <p>ពេល Shortcuts សួរសិទ្ធិ Location ចុច <b>Allow</b> (Always Allow)។</p>
@@ -630,7 +639,11 @@ async function punch(mode, src) {
     const st = staff[id];
     if (!st || st.active === false || !(await pinOk(st, pin))) throw new Error('❌ ឈ្មោះ ឬ PIN មិនត្រឹមត្រូវ');
     myIp = await getIp(); ipOk = !!myIp && ipList().includes(myIp);
-    const r = await doPunch(id, st, mode, src);
+    let choice = '';
+    const L = cur.last;
+    if (mode !== 'out' && !cur.open && ipOk && L && L.autoOut && L.outTs && now() - L.outTs < 24 * 36e5)
+      choice = confirm(`ដាច់ WiFi លើស ${LEAVE_MIN} នាទី (ចេញ ${sdl(L.outTs)})\n\nចុច OK = ↩️ បន្តវេនចាស់ (ចូល ${sdl(L.inTs)})\nចុច Cancel = 🆕 ចូលធ្វើការថ្មី`) ? 'continue' : 'new';
+    const r = await doPunch(id, st, mode, src, choice);
     if ($('remember').checked) { ls.set('att_staff', id); ls.set('att_pin', pin); } else { ls.del('att_staff'); ls.del('att_pin'); }
     if (r.type === 'in' || r.type === 'out') {
       if (navigator.vibrate) navigator.vibrate(120);
@@ -643,7 +656,7 @@ async function punch(mode, src) {
   busy = false; await onStaff();
 }
 
-async function doPunch(id, st, mode, src) {
+async function doPunch(id, st, mode, src, choice) {
   const t = now();
   const notWifi = new Error('❌ មិនមែន WiFi កន្លែងធ្វើការទេ (IP ' + (myIp || '?') + ')។ សូមភ្ជាប់ WiFi កន្លែងធ្វើការ ហើយបិទ Mobile Data / VPN');
   const state = await stateOf(id);
@@ -664,6 +677,12 @@ async function doPunch(id, st, mode, src) {
     if (mode === 'out') return { type: 'none', msg: '⚠️ ' + st.name + ' មិនមានវេនកំពុងបើកទេ' };
     if (!ipOk) throw notWifi;
     const inDist = await requireLoc(branchOf(myIp));
+    if (choice === 'continue' && found.last && found.last.autoOut) {      // ↩️ បន្តវេនចាស់
+      const FV = firebase.firestore.FieldValue, L = found.last;
+      await db.collection('shifts').doc(L.key).update({ outTs: FV.delete(), hours: FV.delete(), autoOut: FV.delete(), offsite: FV.delete(), leftAt: FV.delete() });
+      await STATE(id).set({ open: L.key, last: L.key }, { merge: true });
+      return { type: 'in', msg: `${st.name}\n↩️ បន្តវេនចាស់ (ចូល ${sdl(L.inTs)})` };
+    }
     if (mode === 'in' && src === 'auto') {   // បើកទំព័រ (មិនមែនភ្ជាប់ WiFi ថ្មី) → កុំស្កេនចូលវិញភ្លាមក្រោយចេញវេន
       const last = await shiftOf(state.last);
       if (last && last.outTs && (t - last.outTs) / 36e5 < Number(S.restH || 0))
@@ -727,9 +746,9 @@ async function copySc(kind) {
     const id = $('staff').value, pin = en($('pin').value);
     if (!id || !pin) return toast('⚠️', 'ខ្វះព័ត៌មាន', 'សូមជ្រើសឈ្មោះ និងវាយ PIN ខាងលើសិន');
     if (!(await pinOk(staff[id], pin))) return toast('❌', 'PIN មិនត្រឹមត្រូវ', 'សូមពិនិត្យ PIN ម្តងទៀត');
-    text = JSON.stringify({ fields: { type: { stringValue: kind }, staffId: { stringValue: id }, pin: { stringValue: pin }, ip: { stringValue: 'IP' }, lat: { stringValue: 'LAT' }, lng: { stringValue: 'LNG' } } });
+    text = JSON.stringify({ fields: { type: { stringValue: kind }, staffId: { stringValue: id }, pin: { stringValue: pin }, ip: { stringValue: 'IP' }, lat: { stringValue: 'LAT' }, lng: { stringValue: 'LNG' }, ...(kind === 'join' ? { mode: { stringValue: 'MODE' } } : {}) } });
   }
-  try { await navigator.clipboard.writeText(text); toast('📋', 'បានចម្លង', kind === 'url' ? 'URL សម្រាប់ «Get Contents of URL»' : `កូដ «${kind === 'join' ? 'ចូល' : 'ចេញ'}» សម្រាប់ «Text»\nកុំភ្លេចប្តូរ IP, LAT, LNG ជា variable`); }
+  try { await navigator.clipboard.writeText(text); toast('📋', 'បានចម្លង', kind === 'url' ? 'URL សម្រាប់ «Get Contents of URL»' : `កូដ «${kind === 'join' ? 'ចូល' : 'ចេញ'}» សម្រាប់ «Text»\nកុំភ្លេចប្តូរ IP, LAT, LNG${kind === 'join' ? ', MODE' : ''} ជា variable`); }
   catch (e) { prompt('ចម្លងអក្សរនេះ៖', text); }
 }
 async function copyLink(mode) {

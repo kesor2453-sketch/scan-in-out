@@ -229,6 +229,7 @@
           <li><b>Get Current Location</b></li>
           <li><b>Text</b> → បិទភ្ជាប់ <b>កូដ «ចេញ»</b> → ប្តូរ <code>IP</code> = <b>Current IP Address</b>, <code>LAT</code> = <b>Current Location › Latitude</b>, <code>LNG</code> = <b>Current Location › Longitude</b></li>
           <li><b>Get Contents of URL</b> → បិទភ្ជាប់ <b>URL</b> → ▸ → Method <b>POST</b> → Headers <code>Content-Type</code> = <code>application/json</code> → Request Body <b>File</b> → <b>Text</b></li>
+          <li><b>Show Notification</b> → វាយ <code>🚶 បានផ្ញើ៖ ចេញពីទីតាំង</code></li>
           <li><b>Date</b> (Current Date) → <b>Save File</b> → Save to <b>Shortcuts</b> folder · ឈ្មោះ <code>scanout.txt</code> · បិទ <b>Ask Where to Save</b> · បើក <b>Overwrite If File Exists</b></li>
         </ol>
         <b>A. ស្កេនចូល — Automation «Wi-Fi Is Joined»</b>
@@ -244,6 +245,7 @@
           <li>ក្រោយ <b>End If</b>: <b>Get Current IP Address</b> (External) → <b>Get Current Location</b></li>
           <li><b>Text</b> → <b>កូដ «ចូល»</b> → ប្តូរ <code>IP</code>, <code>LAT</code>, <code>LNG</code> ដូច B · ប្តូរ <code>MODE</code> = variable <b>Mode</b></li>
           <li><b>Get Contents of URL</b> → ដូច B ជំហាន ៥</li>
+          <li><b>Show Notification</b> → វាយ <code>✅ បានផ្ញើ៖ មកដល់កន្លែងធ្វើការ</code></li>
         </ol>
         <b>📍 Location</b>
         <p>ពេល Shortcuts សួរសិទ្ធិ Location ចុច <b>Allow</b> (Always Allow)។</p>
@@ -566,6 +568,7 @@ async function init() {
     const sel = $('staff'), keep = sel.value;
     sel.innerHTML = '<option value="">— ជ្រើសរើសឈ្មោះ —</option>' + act.map(([id, v]) => `<option value="${id}">${v.name}</option>`).join('');
 
+    await runAuto();
     const saved = keep || ls.get('att_staff');
     if (saved && staff[saved]) {
       sel.value = saved; if (!$('pin').value) $('pin').value = ls.get('att_pin') || '';
@@ -580,6 +583,10 @@ async function init() {
   } catch (e) { setNet('bad', 'មិនអាចភ្ជាប់ Firebase', String(e.message || e)); }
 }
 
+/* ដំណើរការ event ពី Shortcut ដែលកំពុងរង់ចាំ (ដូច GitHub) ពេលបើកទំព័រ */
+async function runAuto() {
+  try { const m = await import('./scripts/auto.mjs?v=3'); await m.run(() => {}); } catch (e) { console.warn('auto', e); }
+}
 async function shiftOf(key) { if (!key) return null; const s = await db.collection('shifts').doc(key).get(); return s.exists && !s.data().deleted ? eff({ key, ...s.data() }, key) : null; }
 /* រកវេនកំពុងបើកពិតប្រាកដពីតារាង shifts (មិនពឹងតែ state) ហើយជួសជុល state បើខុស */
 async function findOpen(id, hint) {
@@ -810,6 +817,7 @@ async function adminLogin() {
 
 async function loadReport() {
   if (!adminOk) return;
+  await runAuto();
   const date = $('repDate').value, d0 = dayStart(date), d1 = d0 + 864e5;
   const [shSnap, , setSnap] = await Promise.all([
     db.collection('shifts').where('inTs', '>=', d0 - Number(S.maxShiftH || 72) * 36e5 - 864e5).where('inTs', '<', d1).get(),

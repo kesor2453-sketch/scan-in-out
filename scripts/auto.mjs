@@ -3,14 +3,15 @@
 //    join  : ភ្ជាប់ WiFi + នៅក្នុងទីតាំង → ស្កេនចូល (ឬ «ត្រឡប់មកវិញ» បើកំពុងចេញពីទីតាំង)
 //    leave : ដាច់ WiFi + ចេញពីទីតាំង     → កត់ leftAt (ម៉ោងចេញពីទីតាំងដំបូង)
 // 2) វេនដែល leftAt ហួស ៣០ នាទី → ស្កេនចេញអូតូ ដោយម៉ោងចេញ = leftAt
-import { createHash } from 'node:crypto';
+// ប្រើបានទាំងក្នុង Node (GitHub Actions) និងក្នុង browser (ទំព័រវត្តមាន)
 
 const PROJECT = 'scan-in-out-7b5e6';
-const KEY = process.env.FIREBASE_API_KEY || 'AIzaSyBm5LnQ8QIpYrFdHjI2OM_pEYYi0G3JP1k';
+const IS_NODE = typeof process !== 'undefined' && !!process.versions?.node;
+const KEY = (IS_NODE && process.env.FIREBASE_API_KEY) || 'AIzaSyBm5LnQ8QIpYrFdHjI2OM_pEYYi0G3JP1k';
 const B = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
 const ASK_H = 4;   // ត្រឡប់មកវិញលើស ៤ ម៉ោង = វេនថ្មីដោយខ្លួនឯង
-const LEAVE_MIN = 30, MAX_SHIFT_H = 168, DRY = process.argv.includes('--dry');
-const NOW = Date.now();
+const LEAVE_MIN = 30, MAX_SHIFT_H = 168, DRY = IS_NODE && process.argv.includes('--dry');
+let NOW = Date.now(), log = console.log;
 
 /* ---------- Firestore REST helpers ---------- */
 const enc = v => v === null || v === undefined ? { nullValue: null }
@@ -45,7 +46,7 @@ const patch = (p, obj, del = []) => {
 const create = (col, obj) => api('POST', `/${col}`, { fields: Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, enc(v)])) });
 
 /* ---------- helpers ---------- */
-const sha = t => createHash('sha256').update('scan-in-out:' + t).digest('hex');
+const sha = async t => [...new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode('scan-in-out:' + t)))].map(x => x.toString(16).padStart(2, '0')).join('');
 const en = s => String(s ?? '').replace(/[០-៩]/g, d => '០១២៣៤៥៦៧៨៩'.indexOf(d)).trim();
 const num = s => { const n = parseFloat(String(s ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
 const ymd = ts => new Date(ts + 7 * 36e5).toISOString().slice(0, 10);
@@ -57,12 +58,26 @@ function distM(a, b) {
 }
 const TOL = 50;   // ម៉ែត្របន្ថែម សម្រាប់ភាពមិនត្រឹមត្រូវ GPS
 
+/* យក event មកដំណើរការ ដោយលុបវាមុន (មានតែម្នាក់ទេដែលលុបបានជោគជ័យ → ការពារការកត់ស្ទួន) */
+async function claim(id) {
+  if (DRY) return true;
+  const r = await fetch(`${B}/clock/${id}?currentDocument.exists=true&key=${KEY}`, { method: 'DELETE' });
+  return r.ok;
+}
+let running = null;
+export function run(logger) {
+  if (running) return running;
+  if (logger) log = logger;
+  NOW = Date.now();
+  running = main().finally(() => { running = null; });
+  return running;
+}
 async function main() {
   const S = (await getDoc('/settings/main')) || {};
   const branches = (S.branches && S.branches.length) ? S.branches : (S.allowedIps?.length ? [{ id: 'b1', name: 'សាខាទី១', ips: S.allowedIps }] : []);
   const branchOfIp = ip => branches.find(b => (b.ips || []).includes(ip)) || null;
   const staff = Object.fromEntries((await list('staff')).map(s => [s.id, s]));
-  const pinOk = (st, pin) => st.pinHash ? st.pinHash === sha(pin) : en(st.pin ?? st.PIN) === pin;
+  const pinOk = async (st, pin) => st.pinHash ? st.pinHash === await sha(pin) : en(st.pin ?? st.PIN) === pin;
 
   // វេនថ្មីៗ (បើកអាចមានតែក្នុង ៧ ថ្ងៃចុងក្រោយ)
   const shifts = await query({ from: [{ collectionId: 'shifts' }],
@@ -79,7 +94,8 @@ async function main() {
     const ip = String(e.ip || '').trim(), lat = num(e.lat), lng = num(e.lng), pos = lat !== null && lng !== null ? { lat, lng } : null;
     let msg = '';
     try {
-      if (!st || st.active === false || !pinOk(st, pin)) { msg = 'staff/PIN មិនត្រឹមត្រូវ'; continue; }
+      if (!(await claim(e.id))) { msg = 'SKIP (កំពុងដំណើរការដោយកន្លែងផ្សេង)'; continue; }
+      if (!st || st.active === false || !(await pinOk(st, pin))) { msg = 'staff/PIN មិនត្រឹមត្រូវ'; continue; }
       const open = openOf(id);
       if (e.type === 'join') {
         const br = branchOfIp(ip);
@@ -127,10 +143,7 @@ async function main() {
         msg = `🚶 ចេញពីទីតាំង ${hm(t)}`;
       }
     } catch (err) { msg = 'ERROR ' + err.message; }
-    finally {
-      console.log(new Date(t).toISOString(), e.type, st ? st.name : id, '→', msg);
-      if (!msg.startsWith('ERROR')) await api('DELETE', `/clock/${e.id}`);
-    }
+    finally { log(new Date(t).toISOString(), e.type, st ? st.name : id, '→', msg); }
   }
 
   /* ===== 2) ចេញពីទីតាំងលើស ៣០ នាទី → ស្កេនចេញអូតូ (ម៉ោងចេញ = leftAt) ===== */
@@ -140,9 +153,9 @@ async function main() {
     await patch(`/shifts/${v.id}`, { outTs: v.leftAt, hours, autoOut: true, offsite: true });
     const s = await getDoc(`/state/${v.staffId}`);
     if (s && s.open === v.id) await setState(v.staffId, { open: null });
-    console.log('👋 ស្កេនចេញអូតូ', v.name, hm(v.inTs), '→', hm(v.leftAt), hours + 'h');
+    log('👋 ស្កេនចេញអូតូ', v.name, hm(v.inTs), '→', hm(v.leftAt), hours + 'h');
   }
-  console.log(`done · events ${events.length} · shifts checked ${shifts.length}`);
+  log(`done · events ${events.length} · shifts checked ${shifts.length}`);
 }
 
-main().catch(e => { console.error(e); process.exit(1); });
+if (IS_NODE && process.argv[1] && process.argv[1].endsWith('auto.mjs')) main().catch(e => { console.error(e); process.exit(1); });

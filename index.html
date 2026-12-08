@@ -184,11 +184,11 @@
 
   <div class="card">
     <label style="margin-top:0">👤 ឈ្មោះបុគ្គលិក</label>
-    <select id="staff" onchange="onStaff()"><option value="">— ជ្រើសរើសឈ្មោះ —</option></select>
+    <select id="staff" onchange="saveMe(); onStaff()"><option value="">— ជ្រើសរើសឈ្មោះ —</option></select>
     <label>🔑 លេខសម្ងាត់ (PIN)</label>
-    <input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="••••">
+    <input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" oninput="saveMe()">
     <div class="scanWrap"><button class="big" id="punchBtn" onclick="punch('')" disabled>✋ ស្កេនចូល</button></div>
-    <div class="row"><input type="checkbox" id="remember" checked><span>💾 ចងចាំលើទូរសព្ទនេះ</span></div>
+    <div class="row"><input type="checkbox" id="remember" checked onchange="ls.set('att_rem', this.checked ? '1' : '0'); saveMe()"><span>💾 ចងចាំលើទូរសព្ទនេះ</span></div>
     <div class="row"><input type="checkbox" id="autoIn" onchange="ls.set('att_auto', this.checked ? '1' : '0')"><span>⚡ ស្កេនចូលអូតូ ពេលបើកទំព័រ</span></div>
   </div>
 
@@ -419,6 +419,14 @@ let db, offset = 0, S = { ...DEF }, staff = {}, myIp = '', ipOk = false;
 let cur = { open: null, last: null }, report = null, busy = false, adminOk = false, autoDone = false;
 
 $('autoIn').checked = ls.get('att_auto') !== '0';
+$('remember').checked = ls.get('att_rem') !== '0';
+/* ចងចាំឈ្មោះ + PIN ភ្លាមៗ (មិនបាច់រង់ចាំស្កេនជោគជ័យ) */
+function saveMe() {
+  if (!$('remember').checked) { ls.del('att_staff'); ls.del('att_pin'); return; }
+  const id = $('staff').value, pin = en($('pin').value);
+  if (id) ls.set('att_staff', id);
+  if (pin) ls.set('att_pin', pin);
+}
 let device = ls.get('att_device');
 if (!device) { device = 'D' + Math.random().toString(36).slice(2, 10); ls.set('att_device', device); }
 

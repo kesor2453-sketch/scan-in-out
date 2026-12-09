@@ -77,7 +77,7 @@ async function main() {
   const branches = (S.branches && S.branches.length) ? S.branches : (S.allowedIps?.length ? [{ id: 'b1', name: 'សាខាទី១', ips: S.allowedIps }] : []);
   const branchOfIp = ip => branches.find(b => (b.ips || []).includes(ip)) || null;
   const staff = Object.fromEntries((await list('staff')).map(s => [s.id, s]));
-  const pinOk = async (st, pin) => st.pinHash ? st.pinHash === await sha(pin) : en(st.pin ?? st.PIN) === pin;
+  const pinOk = async (st, pin) => (st.token && pin === st.token) || (st.pinHash ? st.pinHash === await sha(pin) : en(st.pin ?? st.PIN) === pin);
 
   // វេនថ្មីៗ (បើកអាចមានតែក្នុង ៧ ថ្ងៃចុងក្រោយ)
   const shifts = await query({ from: [{ collectionId: 'shifts' }],

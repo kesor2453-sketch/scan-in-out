@@ -427,6 +427,13 @@ const firebaseConfig = {
 };
 /* ======================================================================= */
 
+/* ពិនិត្យកំណែថ្មី → reload ដោយខ្លួនឯង (ការពារទំព័រចាស់ក្នុង cache) */
+const APP_VERSION = '2026-12-09b';
+(async () => { try {
+  const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text();
+  const m = t.match(/APP_VERSION = '([^']+)'/);
+  if (m && m[1] !== APP_VERSION && sessionStorage.getItem('att_rl') !== m[1]) { sessionStorage.setItem('att_rl', m[1]); location.reload(); }
+} catch (e) {} })();
 const DEF = { minGapMin: 5, maxShiftH: 168, restH: 4, allowOutOffsite: true };   // វេនបើកលើស ៧ ថ្ងៃ = ភ្លេចស្កេនចេញ
 const KH_NUM = '០១២៣៤៥៦៧៨៩';
 const kh = s => String(s).replace(/\d/g, d => KH_NUM[d]);

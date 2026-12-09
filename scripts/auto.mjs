@@ -96,6 +96,7 @@ async function main() {
     try {
       if (!(await claim(e.id))) { msg = 'SKIP (កំពុងដំណើរការដោយកន្លែងផ្សេង)'; continue; }
       if (!st || st.active === false || !(await pinOk(st, pin))) { msg = 'staff/PIN មិនត្រឹមត្រូវ'; continue; }
+      if (st.autoScan === false) { msg = '⏸ បានបិទស្កេនអូតូ'; continue; }
       const open = openOf(id);
       if (e.type === 'join') {
         const br = branchOfIp(ip);

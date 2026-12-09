@@ -195,7 +195,7 @@
     </div>
     <div class="scanWrap"><button class="big" id="punchBtn" onclick="punch('')" disabled>✋ ស្កេនចូល</button></div>
     <div class="row" id="remRow"><input type="checkbox" id="remember" checked onchange="ls.set('att_rem', this.checked ? '1' : '0'); saveMe()"><span>💾 ចងចាំលើទូរសព្ទនេះ</span></div>
-    <div class="row"><input type="checkbox" id="autoIn" onchange="ls.set('att_auto', this.checked ? '1' : '0')"><span>⚡ ស្កេនចូលអូតូ ពេលបើកទំព័រ</span></div>
+    <div class="row" id="autoRow" style="display:none"><input type="checkbox" id="autoIn" onchange="setAutoScan(this.checked)"><span>⚡ ស្កេនចូល/ចេញអូតូ <small class="muted">(មិនបាច់បើកទំព័រ)</small></span></div>
   </div>
 
   <div class="card" id="todayCard" style="display:none">
@@ -444,13 +444,23 @@ try { if (ME) localStorage.setItem('att_me', JSON.stringify(ME)); else ME = JSON
 let personal = false;
 if (AUTO) { QS.delete('auto'); history.replaceState(null, '', PAGE_URL + (QS.toString() ? '?' + QS : '')); }
 const myLink = (id, k) => `${PAGE_URL}?u=${encodeURIComponent(id)}&k=${encodeURIComponent(k)}`;
+/* ស្កេនអូតូ (មិនបាច់បើកទំព័រ) — ការកំណត់ផ្ទាល់ខ្លួនរបស់បុគ្គលិកម្នាក់ៗ (staff.autoScan) */
+const autoOn = id => !!staff[id] && staff[id].autoScan !== false;
+async function setAutoScan(on) {
+  const id = $('staff').value, st = staff[id];
+  if (!id || !(await credOk(st))) { $('autoIn').checked = !on; return toast('⚠️', 'ត្រូវការ PIN', 'សូមវាយ PIN ខាងលើសិន'); }
+  await db.collection('staff').doc(id).update({ autoScan: on }); st.autoScan = on;
+  if (on) {
+    $('autoCard').querySelector('details').open = true;
+    toast('⚡', 'បើកស្កេនអូតូ', `${st.name}\nស្កេនចូល/ចេញដោយខ្លួនឯង តាម WiFi និងទីតាំង\n\nបើមិនទាន់រៀបចំ Shortcut ទេ សូមធ្វើតាមផ្ទាំង 📲 ខាងក្រោម`);
+  } else toast('⏸', 'បិទស្កេនអូតូ', `${st.name}\nត្រូវចុចស្កេនចូល/ចេញដោយដៃ`);
+}
 async function credOk(st) { return personal ? !!st.token && st.token === ME.k : pinOk(st, en($('pin').value)); }
 const credVal = () => personal ? ME.k : en($('pin').value);
 
 let db, offset = 0, S = { ...DEF }, staff = {}, myIp = '', ipOk = false;
 let cur = { open: null, last: null }, report = null, busy = false, adminOk = false, autoDone = false;
 
-$('autoIn').checked = ls.get('att_auto') !== '0';
 $('remember').checked = ls.get('att_rem') !== '0';
 /* ចងចាំឈ្មោះ + PIN ភ្លាមៗ (មិនបាច់រង់ចាំស្កេនជោគជ័យ) */
 function saveMe() {
@@ -624,7 +634,7 @@ async function init() {
         autoDone = true;
         if (AUTO === 'out' && cur.open) punch('out', 'shortcut');
         else if (ipOk && cur.open && cur.open.leftAt) punch('in', AUTO ? 'shortcut' : 'auto');
-        else if ((AUTO === 'in' || $('autoIn').checked) && ipOk && !cur.open) punch('in', AUTO ? 'shortcut' : 'auto');
+        else if ((AUTO === 'in' || autoOn(saved)) && ipOk && !cur.open) punch('in', AUTO ? 'shortcut' : 'auto');
       }
     }
   } catch (e) { setNet('bad', 'មិនអាចភ្ជាប់ Firebase', String(e.message || e)); }
@@ -686,6 +696,8 @@ function renderToday() {
   const btn = $('punchBtn'), id = $('staff').value;
   $('todayCard').style.display = id ? '' : 'none';
   $('autoCard').style.display = id ? '' : 'none';
+  $('autoRow').style.display = id ? '' : 'none';
+  if (id) $('autoIn').checked = autoOn(id);
   $('myCard').style.display = id ? '' : 'none';
   const o = cur.open, l = cur.last;
   $('contBtn').style.display = contTarget() ? '' : 'none';
@@ -888,7 +900,7 @@ async function loadReport() {
   $('curIp').textContent = myIp || '?';
   renderBranches();
   $('staffList').innerHTML = (Object.keys(staff).length ? '' : '<span class="muted">មិនទាន់មានបុគ្គលិក</span>') + Object.entries(staff).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, v]) =>
-    `<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 4px;border-bottom:1px solid var(--line);${v.active === false ? 'opacity:.5' : ''}"><span>👤 <b>${v.name}</b>${v.active === false ? ' <span class="tag late">បិទ</span>' : ''}</span><span style="display:flex;gap:6px">${v.active === false ? '' : `<button class="btn" style="padding:8px 12px" onclick="staffLink('${id}')">🔗 លីង</button>`}<button class="btn ${v.active === false ? 'green' : 'gray'}" style="padding:8px 12px" onclick="toggleStaff('${id}')">${v.active === false ? '↺ បើកវិញ' : '⏸ បិទ'}</button></span></div>`).join('');
+    `<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 4px;border-bottom:1px solid var(--line);${v.active === false ? 'opacity:.5' : ''}"><span>👤 <b>${v.name}</b>${v.active === false ? ' <span class="tag late">បិទ</span>' : ''}</span><span style="display:flex;gap:6px">${v.active === false ? '' : `<button class="btn ${v.autoScan === false ? 'gray' : 'green'}" style="padding:8px 10px" title="ស្កេនអូតូ" onclick="adminAuto('${id}')">${v.autoScan === false ? '⏸ អូតូ' : '⚡ អូតូ'}</button><button class="btn" style="padding:8px 12px" onclick="staffLink('${id}')">🔗 លីង</button>`}<button class="btn ${v.active === false ? 'green' : 'gray'}" style="padding:8px 12px" onclick="toggleStaff('${id}')">${v.active === false ? '↺ បើកវិញ' : '⏸ បិទ'}</button></span></div>`).join('');
 }
 
 function fillBrFilter() {
@@ -987,6 +999,11 @@ async function staffLink(id, renew) {
 async function copyStaffLink() { const u = $('lkUrl').value; try { await navigator.clipboard.writeText(u); toast('📋', 'បានចម្លងលីង', staff[linkId].name + '\nផ្ញើតាម Telegram ឲ្យបុគ្គលិកនោះ'); } catch (e) { $('lkUrl').select(); } }
 async function shareStaffLink() { const u = $('lkUrl').value; if (navigator.share) { try { await navigator.share({ title: 'វត្តមាន · ' + staff[linkId].name, url: u }); } catch (e) {} } else copyStaffLink(); }
 async function renewStaffLink() { if (!confirm('បង្កើតលីងថ្មី? លីងចាស់នឹងលែងប្រើបាន')) return; await staffLink(linkId, true); toast('✅', 'បានបង្កើតលីងថ្មី', 'លីងចាស់លែងប្រើបានហើយ'); }
+async function adminAuto(id) {
+  const on = staff[id].autoScan === false;
+  if (!confirm(`${on ? 'បើក' : 'បិទ'} ស្កេនអូតូ សម្រាប់ ${staff[id].name}?`)) return;
+  await db.collection('staff').doc(id).update({ autoScan: on }); staff[id].autoScan = on; loadReport();
+}
 async function toggleStaff(id) {
   const v = staff[id]; if (!confirm((v.active === false ? 'បើកវិញ ' : 'បិទ ') + v.name + '?')) return;
   await db.collection('staff').doc(id).update({ active: v.active === false }); loadReport();

@@ -144,7 +144,13 @@ async function main() {
         msg = `🚶 ចេញពីទីតាំង ${hm(t)}`;
       }
     } catch (err) { msg = 'ERROR ' + err.message; }
-    finally { log(new Date(t).toISOString(), e.type, st ? st.name : id, '→', msg); }
+    finally {
+      log(new Date(t).toISOString(), e.type, st ? st.name : id, '→', msg);
+      if (st && !msg.startsWith('SKIP')) {          // កត់ «សញ្ញាចុងក្រោយ» សម្រាប់បុគ្គលិកនេះ (ពិនិត្យថា Shortcut ដំណើរការ)
+        const ok = !/មិនត្រឹមត្រូវ|ERROR|គ្មានទីតាំង|មិនមែន WiFi/.test(msg);
+        try { await patch(`/staff/${id}`, { lastSig: { type: e.type, at: t, msg, ok, ip, gps: !!pos } }); } catch (_) {}
+      }
+    }
   }
 
   /* ===== 2) ចេញពីទីតាំងលើស ៣០ នាទី → ស្កេនចេញអូតូ (ម៉ោងចេញ = leftAt) ===== */

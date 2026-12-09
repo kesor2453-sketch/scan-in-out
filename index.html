@@ -195,6 +195,7 @@
     </div>
     <div class="scanWrap"><button class="big" id="punchBtn" onclick="punch('')" disabled>✋ ស្កេនចូល</button></div>
     <div class="row" id="remRow"><input type="checkbox" id="remember" checked onchange="ls.set('att_rem', this.checked ? '1' : '0'); saveMe()"><span>💾 ចងចាំលើទូរសព្ទនេះ</span></div>
+    <div id="sigLine" style="display:none;margin-top:12px;padding:10px 12px;border-radius:12px;font-size:13px;background:#f8fafc;border:1px solid var(--line)"></div>
     <div class="row" id="autoRow" style="display:none"><input type="checkbox" id="autoIn" onchange="setAutoScan(this.checked)"><span>⚡ ស្កេនចូល/ចេញអូតូ <small class="muted">(មិនបាច់បើកទំព័រ)</small></span></div>
   </div>
 
@@ -428,7 +429,7 @@ const firebaseConfig = {
 /* ======================================================================= */
 
 /* ពិនិត្យកំណែថ្មី → reload ដោយខ្លួនឯង (ការពារទំព័រចាស់ក្នុង cache) */
-const APP_VERSION = '2026-12-09b';
+const APP_VERSION = '2026-12-09c';
 (async () => { try {
   const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text();
   const m = t.match(/APP_VERSION = '([^']+)'/);
@@ -452,6 +453,24 @@ let personal = false;
 if (AUTO) { QS.delete('auto'); history.replaceState(null, '', PAGE_URL + (QS.toString() ? '?' + QS : '')); }
 const myLink = (id, k) => `${PAGE_URL}?u=${encodeURIComponent(id)}&k=${encodeURIComponent(k)}`;
 /* ស្កេនអូតូ (មិនបាច់បើកទំព័រ) — ការកំណត់ផ្ទាល់ខ្លួនរបស់បុគ្គលិកម្នាក់ៗ (staff.autoScan) */
+function sigText(g) {
+  if (!g) return '';
+  return `${g.type === 'join' ? '📶 ភ្ជាប់ WiFi' : '🚶 ដាច់ WiFi'} · ${sdl(g.at)}${g.gps ? '' : ' · ⚠️ គ្មាន GPS'}<br>→ ${g.msg}`;
+}
+function renderSig(id) {
+  const el = $('sigLine'), g = id && staff[id] && staff[id].lastSig;
+  if (!id) { el.style.display = 'none'; return; }
+  el.style.display = '';
+  el.style.background = !g ? '#f8fafc' : g.ok ? '#ecfdf5' : '#fef2f2';
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>📡 សញ្ញាពី Shortcut ចុងក្រោយ</b><button class="ib" title="ពិនិត្យម្តងទៀត" onclick="recheckSig()">🔄</button></div>` +
+    (g ? `<div style="margin-top:4px">${g.ok ? '✅' : '❌'} ${sigText(g)}</div>` : '<div class="muted" style="margin-top:4px">មិនទាន់ទទួលសញ្ញាពី Shortcut ទេ — ចុច ▶ ក្នុង Shortcuts ដើម្បីសាក រួចចុច 🔄</div>');
+}
+async function recheckSig() {
+  const id = $('staff').value; if (!id) return;
+  $('sigLine').style.opacity = .5;
+  await runAuto(); await loadStaff(); $('sigLine').style.opacity = 1;
+  renderSig(id); onStaff();
+}
 const autoOn = id => !!staff[id] && staff[id].autoScan !== false;
 async function setAutoScan(on) {
   const id = $('staff').value, st = staff[id];
@@ -626,7 +645,7 @@ async function init() {
     const sel = $('staff'), keep = sel.value;
     sel.innerHTML = '<option value="">— ជ្រើសរើសឈ្មោះ —</option>' + act.map(([id, v]) => `<option value="${id}">${v.name}</option>`).join('');
 
-    await runAuto();
+    await runAuto(); await loadStaff();
     personal = !!(ME && staff[ME.id] && staff[ME.id].token && staff[ME.id].token === ME.k && staff[ME.id].active !== false);
     $('meBox').style.display = personal ? 'flex' : 'none';
     $('pickBox').style.display = personal ? 'none' : '';
@@ -704,6 +723,7 @@ function renderToday() {
   $('todayCard').style.display = id ? '' : 'none';
   $('autoCard').style.display = id ? '' : 'none';
   $('autoRow').style.display = id ? '' : 'none';
+  renderSig(id);
   if (id) $('autoIn').checked = autoOn(id);
   $('myCard').style.display = id ? '' : 'none';
   const o = cur.open, l = cur.last;
@@ -907,7 +927,7 @@ async function loadReport() {
   $('curIp').textContent = myIp || '?';
   renderBranches();
   $('staffList').innerHTML = (Object.keys(staff).length ? '' : '<span class="muted">មិនទាន់មានបុគ្គលិក</span>') + Object.entries(staff).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, v]) =>
-    `<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 4px;border-bottom:1px solid var(--line);${v.active === false ? 'opacity:.5' : ''}"><span>👤 <b>${v.name}</b>${v.active === false ? ' <span class="tag late">បិទ</span>' : ''}</span><span style="display:flex;gap:6px">${v.active === false ? '' : `<button class="btn ${v.autoScan === false ? 'gray' : 'green'}" style="padding:8px 10px" title="ស្កេនអូតូ" onclick="adminAuto('${id}')">${v.autoScan === false ? '⏸ អូតូ' : '⚡ អូតូ'}</button><button class="btn" style="padding:8px 12px" onclick="staffLink('${id}')">🔗 លីង</button>`}<button class="btn ${v.active === false ? 'green' : 'gray'}" style="padding:8px 12px" onclick="toggleStaff('${id}')">${v.active === false ? '↺ បើកវិញ' : '⏸ បិទ'}</button></span></div>`).join('');
+    `<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 4px;border-bottom:1px solid var(--line);${v.active === false ? 'opacity:.5' : ''}"><span>👤 <b>${v.name}</b>${v.active === false ? ' <span class="tag late">បិទ</span>' : ''}<br><small class="muted">${v.lastSig ? (v.lastSig.ok ? '✅ ' : '❌ ') + (v.lastSig.type === 'join' ? '📶 ' : '🚶 ') + sdl(v.lastSig.at) + ' · ' + v.lastSig.msg : '📡 មិនទាន់មានសញ្ញា Shortcut'}</small></span><span style="display:flex;gap:6px">${v.active === false ? '' : `<button class="btn ${v.autoScan === false ? 'gray' : 'green'}" style="padding:8px 10px" title="ស្កេនអូតូ" onclick="adminAuto('${id}')">${v.autoScan === false ? '⏸ អូតូ' : '⚡ អូតូ'}</button><button class="btn" style="padding:8px 12px" onclick="staffLink('${id}')">🔗 លីង</button>`}<button class="btn ${v.active === false ? 'green' : 'gray'}" style="padding:8px 12px" onclick="toggleStaff('${id}')">${v.active === false ? '↺ បើកវិញ' : '⏸ បិទ'}</button></span></div>`).join('');
 }
 
 function fillBrFilter() {

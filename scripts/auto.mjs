@@ -65,17 +65,23 @@ async function claim(id) {
   return r.ok;
 }
 let running = null;
-export function run(logger) {
+let LIGHT = false;
+export function run(logger, opts = {}) {
   if (running) return running;
   if (logger) log = logger;
+  LIGHT = !!opts.light;
   NOW = Date.now();
   running = main().finally(() => { running = null; });
   return running;
 }
 async function main() {
+  // browser: ពិនិត្យ event មុន — បើគ្មាន ឈប់ភ្លាម (លឿន)
+  const evs0 = (await list('clock')).filter(e => e.type === 'join' || e.type === 'leave');
+  if (LIGHT && !evs0.length) return 0;
   const S = (await getDoc('/settings/main')) || {};
   const branches = (S.branches && S.branches.length) ? S.branches : (S.allowedIps?.length ? [{ id: 'b1', name: 'សាខាទី១', ips: S.allowedIps }] : []);
   const branchOfIp = ip => branches.find(b => (b.ips || []).includes(ip)) || null;
+  const branchAtPos = p => p ? branches.filter(b => b.loc && distM(p, b.loc) <= Number(b.loc.r || 150) + TOL).sort((a, b) => distM(p, a.loc) - distM(p, b.loc))[0] || null : null;
   const staff = Object.fromEntries((await list('staff')).map(s => [s.id, s]));
   const pinOk = async (st, pin) => (st.token && pin === st.token) || (st.pinHash ? st.pinHash === await sha(pin) : en(st.pin ?? st.PIN) === pin);
 
@@ -87,7 +93,7 @@ async function main() {
   const setState = (id, o) => patch(`/state/${id}`, o);
 
   /* ===== 1) ព្រឹត្តិការណ៍ពី Shortcut ===== */
-  const events = (await list('clock')).filter(e => e.type === 'join' || e.type === 'leave').sort((a, b) => a.created - b.created);
+  const events = evs0.sort((a, b) => a.created - b.created);
   for (const e of events) {
     const t = e.created, id = String(e.staffId || '').trim(), st = staff[id], pin = en(e.pin);
     const mode = String(e.mode || '').trim().toLowerCase();   // continue | new | ''
@@ -99,14 +105,11 @@ async function main() {
       if (st.autoScan === false) { msg = '⏸ បានបិទស្កេនអូតូ'; continue; }
       const open = openOf(id);
       if (e.type === 'join') {
-        const br = branchOfIp(ip);
-        if (!br) { msg = `IP ${ip} មិនមែន WiFi សាខា`; continue; }
-        let dist = null;
-        if (br.loc) {
-          if (!pos) { msg = 'គ្មានទីតាំង GPS'; continue; }
-          dist = Math.round(distM(pos, br.loc));
-          if (dist > Number(br.loc.r || 150) + TOL) { msg = `ក្រៅទីតាំង ${dist}m`; continue; }
-        }
+        // ស្កេនចូល៖ ភ្ជាប់ WiFi សាខា «ឬ» នៅក្នុងទីតាំងសាខា (មួយណាក៏បាន)
+        const ipBr = branchOfIp(ip), locBr = branchAtPos(pos);
+        const br = ipBr || locBr;
+        if (!br) { msg = pos ? `មិនមែន WiFi សាខា និងក្រៅទីតាំង` : `IP ${ip} មិនមែន WiFi សាខា (គ្មាន GPS)`; continue; }
+        const dist = br.loc && pos ? Math.round(distM(pos, br.loc)) : null;
         if (open && open.leftAt) {
           const away = t - open.leftAt;
           if (mode === 'new' || (mode !== 'continue' && away >= LEAVE_MIN * 60000)) {   // «ចូលថ្មី» ឬ ហួស ៣០ នាទី មិនបានជ្រើស → បិទវេនចាស់នៅម៉ោងចេញពីទីតាំង
@@ -134,9 +137,13 @@ async function main() {
         msg = `✅ ស្កេនចូល ${hm(t)} · ${br.name}`;
       } else {
         if (!open) { msg = 'គ្មានវេនបើក'; continue; }
+        // ស្កេនចេញ៖ ត្រូវ «ដាច់ WiFi» និង «ចេញពីទីតាំង» ទាំងពីរ
         if (branchOfIp(ip)) { msg = 'នៅតែភ្ជាប់ WiFi សាខា'; continue; }
         const br = branches.find(b => b.id === (open.branchId || 'b1'));
-        if (br?.loc && pos && distM(pos, br.loc) <= Number(br.loc.r || 150) + TOL) { msg = 'នៅក្នុងទីតាំងនៅឡើយ'; continue; }
+        if (br?.loc) {
+          if (!pos) { msg = 'គ្មាន GPS — មិនអាចបញ្ជាក់ថាចេញពីទីតាំង (មិនកត់ចេញ)'; continue; }
+          if (distM(pos, br.loc) <= Number(br.loc.r || 150) + TOL) { msg = 'នៅក្នុងទីតាំងនៅឡើយ (WiFi ដាច់ប៉ុណ្ណោះ)'; continue; }
+        }
         if (open.leftAt) { msg = 'បានកត់ចេញពីទីតាំងរួច'; continue; }
         if (S.allowOutOffsite === false) { msg = 'បិទការស្កេនចេញក្រៅ WiFi'; continue; }
         await patch(`/shifts/${open.id}`, { leftAt: t, ipOut: ip });
@@ -147,7 +154,7 @@ async function main() {
     finally {
       log(new Date(t).toISOString(), e.type, st ? st.name : id, '→', msg);
       if (st && !msg.startsWith('SKIP')) {          // កត់ «សញ្ញាចុងក្រោយ» សម្រាប់បុគ្គលិកនេះ (ពិនិត្យថា Shortcut ដំណើរការ)
-        const ok = !/មិនត្រឹមត្រូវ|ERROR|គ្មានទីតាំង|មិនមែន WiFi/.test(msg);
+        const ok = !/មិនត្រឹមត្រូវ|ERROR|គ្មានទីតាំង|គ្មាន GPS|មិនមែន WiFi/.test(msg);
         try { await patch(`/staff/${id}`, { lastSig: { type: e.type, at: t, msg, ok, ip, gps: !!pos } }); } catch (_) {}
       }
     }
@@ -162,6 +169,7 @@ async function main() {
     if (s && s.open === v.id) await setState(v.staffId, { open: null });
     log('👋 ស្កេនចេញអូតូ', v.name, hm(v.inTs), '→', hm(v.leftAt), hours + 'h');
   }
+  if (LIGHT) return events.length;
   log(`done · events ${events.length} · shifts checked ${shifts.length}`);
 }
 

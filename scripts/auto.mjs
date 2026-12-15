@@ -48,7 +48,7 @@ const create = (col, obj) => api('POST', `/${col}`, { fields: Object.fromEntries
 /* ---------- helpers ---------- */
 const sha = async t => [...new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode('scan-in-out:' + t)))].map(x => x.toString(16).padStart(2, '0')).join('');
 const en = s => String(s ?? '').replace(/[០-៩]/g, d => '០១២៣៤៥៦៧៨៩'.indexOf(d)).trim();
-const num = s => { const n = parseFloat(String(s ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
+const num = s => { const t = en(s).replace(/\s/g, '').replace(/[٫,]/g, '.').replace(/[^0-9.\-]/g, ''); const n = parseFloat(t); return Number.isFinite(n) && n !== 0 ? n : null; };   // ទទួលលេខខ្មែរ, comma, °
 const ymd = ts => new Date(ts + 7 * 36e5).toISOString().slice(0, 10);
 const hm = ts => new Date(ts + 7 * 36e5).toISOString().slice(11, 16);
 function distM(a, b) {

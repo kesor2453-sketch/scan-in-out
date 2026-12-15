@@ -83,7 +83,7 @@ async function main() {
   const branchOfIp = ip => branches.find(b => (b.ips || []).includes(ip)) || null;
   const branchAtPos = p => p ? branches.filter(b => b.loc && distM(p, b.loc) <= Number(b.loc.r || 150) + TOL).sort((a, b) => distM(p, a.loc) - distM(p, b.loc))[0] || null : null;
   const staff = Object.fromEntries((await list('staff')).map(s => [s.id, s]));
-  const pinOk = async (st, pin) => (st.token && pin === st.token) || (st.pinHash ? st.pinHash === await sha(pin) : en(st.pin ?? st.PIN) === pin);
+  const pinOk = async (st, pin) => (st.scKey && pin === st.scKey) || (st.token && pin === st.token) || (st.pinHash ? st.pinHash === await sha(pin) : en(st.pin ?? st.PIN) === pin);
 
   // វេនថ្មីៗ (បើកអាចមានតែក្នុង ៧ ថ្ងៃចុងក្រោយ)
   const shifts = await query({ from: [{ collectionId: 'shifts' }],

@@ -435,7 +435,7 @@ const firebaseConfig = {
 /* ======================================================================= */
 
 /* ពិនិត្យកំណែថ្មី → reload ដោយខ្លួនឯង (ការពារទំព័រចាស់ក្នុង cache) */
-const APP_VERSION = '2026-12-15d';
+const APP_VERSION = '2026-12-15e';
 (async () => { try {
   const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text();
   const m = t.match(/APP_VERSION = '([^']+)'/);
@@ -893,7 +893,12 @@ async function copySc(kind) {
   if (kind === 'help') return toast('📲', 'របៀបប្រើ', 'ចម្លង URL និងកូដ ម្តងមួយៗ\nហើយបិទភ្ជាប់ក្នុង Shortcuts តាមជំហាន A និង B ខាងក្រោម');
   let text = SC_URL;
   if (kind !== 'url') {
-    const id = $('staff').value, pin = credVal();
+    const id = $('staff').value;
+    let pin = credVal();
+    if (personal) {       // Shortcut ប្រើ «សោ Shortcut» ដាច់ពីលីង → ប្តូរលីងថ្មី មិនធ្វើឲ្យ Shortcut ខូច
+      if (!staff[id].scKey) { const k = newToken(); await db.collection('staff').doc(id).update({ scKey: k }); staff[id].scKey = k; }
+      pin = staff[id].scKey;
+    }
     if (!id || !pin) return toast('⚠️', 'ខ្វះព័ត៌មាន', 'សូមជ្រើសឈ្មោះ និងវាយ PIN ខាងលើសិន');
     if (!(await credOk(staff[id]))) return toast('❌', 'PIN មិនត្រឹមត្រូវ', 'សូមពិនិត្យ PIN ម្តងទៀត');
     text = JSON.stringify({ fields: { type: { stringValue: kind }, staffId: { stringValue: id }, pin: { stringValue: pin }, ip: { stringValue: 'IP' }, lat: { stringValue: 'LAT' }, lng: { stringValue: 'LNG' }, ...(kind === 'join' ? { mode: { stringValue: 'MODE' } } : {}) } });

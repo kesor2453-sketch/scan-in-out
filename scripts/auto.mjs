@@ -153,7 +153,8 @@ async function main() {
       log(new Date(t).toISOString(), e.type, st ? st.name : id, '→', msg);
       if (st && !msg.startsWith('SKIP')) {          // កត់ «សញ្ញាចុងក្រោយ» សម្រាប់បុគ្គលិកនេះ (ពិនិត្យថា Shortcut ដំណើរការ)
         const ok = !/មិនត្រឹមត្រូវ|ERROR|គ្មានទីតាំង|គ្មាន GPS|មិនមែន WiFi/.test(msg);
-        try { await patch(`/staff/${id}`, { lastSig: { type: e.type, at: t, msg, ok, ip, gps: !!pos } }); } catch (_) {}
+        const raw = { lat: String(e.lat ?? '').slice(0, 40), lng: String(e.lng ?? '').slice(0, 40) };
+        try { await patch(`/staff/${id}`, { lastSig: { type: e.type, at: t, msg, ok, ip: String(ip).slice(0, 40), gps: !!pos, raw } }); } catch (_) {}
       }
     }
   }

@@ -435,7 +435,7 @@ const firebaseConfig = {
 /* ======================================================================= */
 
 /* ពិនិត្យកំណែថ្មី → reload ដោយខ្លួនឯង (ការពារទំព័រចាស់ក្នុង cache) */
-const APP_VERSION = '2026-12-15c';
+const APP_VERSION = '2026-12-15d';
 (async () => { try {
   const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text();
   const m = t.match(/APP_VERSION = '([^']+)'/);
@@ -465,7 +465,9 @@ const myLink = (id, k) => `${PAGE_URL}?u=${encodeURIComponent(id)}&k=${encodeURI
 /* ស្កេនអូតូ (មិនបាច់បើកទំព័រ) — ការកំណត់ផ្ទាល់ខ្លួនរបស់បុគ្គលិកម្នាក់ៗ (staff.autoScan) */
 function sigText(g) {
   if (!g) return '';
-  return `${g.type === 'join' ? '📶 ភ្ជាប់ WiFi' : '🚶 ដាច់ WiFi'} · ${sdl(g.at)}${g.gps ? '' : ' · ⚠️ គ្មាន GPS'}<br>→ ${g.msg}`;
+  const esc = x => String(x ?? '').replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
+  const dbg = !g.gps && g.raw ? `<div style="margin-top:6px;font-size:12px;background:#fff7ed;border-radius:8px;padding:6px 8px">🔎 Shortcut ផ្ញើមក៖ LAT = <code>${esc(g.raw.lat) || '(ទទេ)'}</code> · LNG = <code>${esc(g.raw.lng) || '(ទទេ)'}</code><br>${/^LAT$/i.test(g.raw.lat) ? '➜ មិនទាន់ប្តូរពាក្យ LAT/LNG ជា variable' : !g.raw.lat ? '➜ Location ទទេ: Shortcuts មិនមានសិទ្ធិ Location (Settings › Privacy › Location Services › Shortcuts › Always)' : /[a-zA-Z\u1780-\u17FF]/.test(g.raw.lat) ? '➜ variable ខុស: ចុចលើ Current Location ក្នុង Text ហើយជ្រើស <b>Latitude</b> / <b>Longitude</b>' : ''}</div>` : '';
+  return `${g.type === 'join' ? '📶 ភ្ជាប់ WiFi / មកដល់' : '🚶 ចេញពីទីតាំង'} · ${sdl(g.at)}${g.gps ? ' · 📍 មាន GPS' : ' · ⚠️ គ្មាន GPS'}<br>→ ${g.msg}${dbg}`;
 }
 function renderSig(id) {
   const el = $('sigLine'), g = id && staff[id] && staff[id].lastSig;

@@ -9,7 +9,7 @@ const PROJECT = 'scan-in-out-7b5e6';
 const IS_NODE = typeof process !== 'undefined' && !!process.versions?.node;
 const KEY = (IS_NODE && process.env.FIREBASE_API_KEY) || 'AIzaSyBm5LnQ8QIpYrFdHjI2OM_pEYYi0G3JP1k';
 const B = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
-const ASK_H = 4;   // ត្រឡប់មកវិញក្នុង ៤ ម៉ោង = បន្តវេនចាស់អូតូ · លើស ៤ ម៉ោង = វេនថ្មី
+const ASK_H = 4;   // ត្រឡប់មកវិញលើស ៤ ម៉ោង = វេនថ្មីដោយខ្លួនឯង
 const LEAVE_MIN = 30, MAX_SHIFT_H = 168, DRY = IS_NODE && process.argv.includes('--dry');
 let NOW = Date.now(), log = console.log;
 
@@ -112,7 +112,7 @@ async function main() {
         const dist = br.loc && pos ? Math.round(distM(pos, br.loc)) : null;
         if (open && open.leftAt) {
           const away = t - open.leftAt;
-          if (mode === 'new' || (mode !== 'continue' && away >= ASK_H * 36e5)) {   // ត្រឡប់មកវិញលើស ៤ ម៉ោង → បិទវេនចាស់នៅម៉ោងចេញពីទីតាំង ហើយវេនថ្មី
+          if (mode === 'new' || (mode !== 'continue' && away >= LEAVE_MIN * 60000)) {   // «ចូលថ្មី» ឬ ហួស ៣០ នាទី មិនបានជ្រើស → បិទវេនចាស់នៅម៉ោងចេញពីទីតាំង
             const hours = ((open.leftAt - open.inTs) / 36e5).toFixed(2);
             await patch(`/shifts/${open.id}`, { outTs: open.leftAt, hours, autoOut: true, offsite: true });
             Object.assign(open, { outTs: open.leftAt, hours, autoOut: true });
@@ -120,7 +120,7 @@ async function main() {
             await patch(`/shifts/${open.id}`, {}, ['leftAt']); open.leftAt = null; msg = '↩️ ត្រឡប់មកវិញ · វេនបន្ត'; continue;
           }
         } else if (open) { msg = 'កំពុងក្នុងវេនរួចហើយ'; continue; }
-        if (!openOf(id) && mode !== 'new') {           // ត្រឡប់មកវិញក្នុង ៤ ម៉ោង → បន្តវេនចាស់អូតូ (មិនសួរ)
+        if (!openOf(id) && mode === 'continue') {      // «បន្តវេនចាស់» → បើកវេនដែលបានបិទអូតូឡើងវិញ (ក្នុង ២៤ ម៉ោង)
           const last = lastOf(id);
           if (last && last.autoOut && last.outTs && t - last.outTs < ASK_H * 36e5) {
             await patch(`/shifts/${last.id}`, {}, ['outTs', 'hours', 'autoOut', 'offsite', 'leftAt']);

@@ -97,7 +97,8 @@ async function main() {
   for (const e of events) {
     const t = e.created, id = String(e.staffId || '').trim(), st = staff[id], pin = en(e.pin);
     const mode = String(e.mode || '').trim().toLowerCase();   // continue | new | ''
-    const ip = String(e.ip || '').trim(), lat = num(e.lat), lng = num(e.lng), pos = lat !== null && lng !== null ? { lat, lng } : null;
+    const fk = re => { const k = Object.keys(e).find(k => re.test(k)); return k ? e[k] : undefined; };   // អត់ធ្មត់ឈ្មោះ field ខុសបន្តិច (ឧ. ylat)
+    const ip = String(e.ip ?? fk(/ip$/i) ?? '').trim(), lat = num(e.lat ?? fk(/lat/i)), lng = num(e.lng ?? fk(/(lng|lon)/i)), pos = lat !== null && lng !== null ? { lat, lng } : null;
     let msg = '';
     try {
       if (!(await claim(e.id))) { msg = 'SKIP (កំពុងដំណើរការដោយកន្លែងផ្សេង)'; continue; }
@@ -153,7 +154,7 @@ async function main() {
       log(new Date(t).toISOString(), e.type, st ? st.name : id, '→', msg);
       if (st && !msg.startsWith('SKIP')) {          // កត់ «សញ្ញាចុងក្រោយ» សម្រាប់បុគ្គលិកនេះ (ពិនិត្យថា Shortcut ដំណើរការ)
         const ok = !/មិនត្រឹមត្រូវ|ERROR|គ្មានទីតាំង|គ្មាន GPS|មិនមែន WiFi/.test(msg);
-        const raw = { lat: String(e.lat ?? '').slice(0, 40), lng: String(e.lng ?? '').slice(0, 40) };
+        const raw = { lat: String(e.lat ?? fk(/lat/i) ?? '').slice(0, 40), lng: String(e.lng ?? fk(/(lng|lon)/i) ?? '').slice(0, 40), keys: Object.keys(e).filter(k => !['id', 'created', 'pin'].includes(k)).join(',') };
         try { await patch(`/staff/${id}`, { lastSig: { type: e.type, at: t, msg, ok, ip: String(ip).slice(0, 40), gps: !!pos, raw } }); } catch (_) {}
       }
     }

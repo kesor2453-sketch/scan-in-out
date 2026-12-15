@@ -137,15 +137,13 @@ async function main() {
         msg = `✅ ស្កេនចូល ${hm(t)} · ${br.name}`;
       } else {
         if (!open) { msg = 'គ្មានវេនបើក'; continue; }
-        // ស្កេនចេញ៖ ត្រូវ «ដាច់ WiFi» និង «ចេញពីទីតាំង» ទាំងពីរ
-        if (branchOfIp(ip)) { msg = 'នៅតែភ្ជាប់ WiFi សាខា'; continue; }
+        // ស្កេនចេញ៖ សម្រេចតាម «ទីតាំង» ជាចម្បង (WiFi មិនសំខាន់) · សាខាគ្មានទីតាំង → ប្រើ WiFi ជំនួស
         const br = branches.find(b => b.id === (open.branchId || 'b1'));
         if (br?.loc) {
           if (!pos) { msg = 'គ្មាន GPS — មិនអាចបញ្ជាក់ថាចេញពីទីតាំង (មិនកត់ចេញ)'; continue; }
-          if (distM(pos, br.loc) <= Number(br.loc.r || 150) + TOL) { msg = 'នៅក្នុងទីតាំងនៅឡើយ (WiFi ដាច់ប៉ុណ្ណោះ)'; continue; }
-        }
+          if (distM(pos, br.loc) <= Number(br.loc.r || 150) + TOL) { msg = 'នៅក្នុងទីតាំងនៅឡើយ — មិនកត់ចេញ'; continue; }
+        } else if (branchOfIp(ip)) { msg = 'នៅតែភ្ជាប់ WiFi សាខា'; continue; }
         if (open.leftAt) { msg = 'បានកត់ចេញពីទីតាំងរួច'; continue; }
-        if (S.allowOutOffsite === false) { msg = 'បិទការស្កេនចេញក្រៅ WiFi'; continue; }
         await patch(`/shifts/${open.id}`, { leftAt: t, ipOut: ip });
         open.leftAt = t;
         msg = `🚶 ចេញពីទីតាំង ${hm(t)}`;

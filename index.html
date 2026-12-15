@@ -229,14 +229,14 @@
         <button class="btn orange" onclick="copySc('leave')">📋 កូដ «ចេញ»</button>
       </div>
       <div style="font-size:14px;line-height:1.8;background:#f8fafc;border-radius:14px;padding:12px 14px">
-        <b>B. ស្កេនចេញ — Automation «Wi-Fi Is Disconnected»</b> <span class="muted">(ធ្វើមុន)</span>
+        <b>B. ស្កេនចេញ — Automation «Leave» (ចេញពីទីតាំង)</b> <span class="muted">(ធ្វើមុន)</span>
         <ol style="padding-left:20px">
-          <li>Automation → <b>+</b> → <b>Wi-Fi</b> → ធីក WiFi គ្រប់សាខា → <b>Is Disconnected</b> → <b>Run Immediately</b> → <b>Create New Shortcut</b></li>
+          <li>Automation → <b>+</b> → <b>Leave</b> → Location: ជ្រើសទីតាំងសាខា (កាំ ~១៥០ ម) → <b>Any Time</b> → <b>Run Immediately</b> → <b>Create New Shortcut</b> <span class="muted">(សាខានីមួយៗ automation មួយ)</span></li>
           <li><b>Get Current IP Address</b> → ប្តូរ <b>Local</b> ជា <b>External</b></li>
           <li><b>Get Current Location</b></li>
           <li><b>Text</b> → បិទភ្ជាប់ <b>កូដ «ចេញ»</b> → ប្តូរ <code>IP</code> = <b>Current IP Address</b>, <code>LAT</code> = <b>Current Location › Latitude</b>, <code>LNG</code> = <b>Current Location › Longitude</b></li>
           <li><b>Get Contents of URL</b> → បិទភ្ជាប់ <b>URL</b> → ▸ → Method <b>POST</b> → Headers <code>Content-Type</code> = <code>application/json</code> → Request Body <b>File</b> → <b>Text</b></li>
-          <li><b>Show Notification</b> → វាយ <code>🚶 បានផ្ញើ៖ ចេញពីទីតាំង</code></li>
+          <li><b>Show Notification</b> → វាយ <code>🚶 ចេញពីទីតាំង</code></li>
           <li><b>Date</b> (Current Date) → <b>Save File</b> → Save to <b>Shortcuts</b> folder · ឈ្មោះ <code>scanout.txt</code> · បិទ <b>Ask Where to Save</b> · បើក <b>Overwrite If File Exists</b></li>
         </ol>
         <b>A. ស្កេនចូល — Automation «Wi-Fi Is Joined»</b>
@@ -252,14 +252,14 @@
           <li>ក្រោយ <b>End If</b>: <b>Get Current IP Address</b> (External) → <b>Get Current Location</b></li>
           <li><b>Text</b> → <b>កូដ «ចូល»</b> → ប្តូរ <code>IP</code>, <code>LAT</code>, <code>LNG</code> ដូច B · ប្តូរ <code>MODE</code> = variable <b>Mode</b></li>
           <li><b>Get Contents of URL</b> → ដូច B ជំហាន ៥</li>
-          <li><b>Show Notification</b> → វាយ <code>✅ បានផ្ញើ៖ មកដល់កន្លែងធ្វើការ</code></li>
+          <li><b>Show Notification</b> → វាយ <code>✅ មកដល់កន្លែងធ្វើការ</code></li>
         </ol>
         <b>C. (ជម្រើស) ស្កេនចូលតាមទីតាំង ពេលគ្មាន WiFi</b>
         <ol style="padding-left:20px">
           <li>Automation → <b>+</b> → <b>Arrive</b> → ជ្រើសទីតាំងសាខា (Location) → <b>Run Immediately</b> → <b>Create New Shortcut</b></li>
           <li>ដាក់ action ដូច A ជំហាន ៩-១១ (Get Current IP Address → Get Current Location → Text កូដ «ចូល» → Get Contents of URL) ហើយលុបពាក្យ <code>MODE</code> ចោល</li>
         </ol>
-        <p class="muted">ស្កេនចូល៖ WiFi <b>ឬ</b> ទីតាំង (មួយណាក៏បាន)។ ស្កេនចេញ៖ ត្រូវ <b>ដាច់ WiFi និងចេញពីទីតាំង</b> ទាំងពីរ។</p>
+        <p class="muted">ស្កេនចូល៖ ភ្ជាប់ WiFi <b>ឬ</b> មកដល់ទីតាំង។ ស្កេនចេញ៖ សម្រេចតាម <b>ទីតាំង</b> (ចេញពីទីតាំង ៣០ នាទី)។ Automation «Wi-Fi Is Disconnected» ចាស់ អាចលុបចោលបាន។</p>
         <b>📍 Location</b>
         <p>ពេល Shortcuts សួរសិទ្ធិ Location ចុច <b>Allow</b> (Always Allow)។</p>
         <p class="muted">Automation ចាស់ដែលប្រើ «Open URLs» សូមលុបចោល ឬជំនួសដោយជំហានខាងលើ។</p>
@@ -435,7 +435,7 @@ const firebaseConfig = {
 /* ======================================================================= */
 
 /* ពិនិត្យកំណែថ្មី → reload ដោយខ្លួនឯង (ការពារទំព័រចាស់ក្នុង cache) */
-const APP_VERSION = '2026-12-12a';
+const APP_VERSION = '2026-12-15a';
 (async () => { try {
   const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text();
   const m = t.match(/APP_VERSION = '([^']+)'/);
@@ -859,10 +859,9 @@ async function doPunch(id, st, mode, src, choice) {
   }
   /* ===== ដាច់ WiFi (Shortcut) → កត់ម៉ោងចេញពីទីតាំង · ស្កេនចេញអូតូក្រោយ ៣០ នាទី ===== */
   if (mode === 'out' && src === 'shortcut') {
-    if (S.allowOutOffsite === false && !ipOk) throw notWifi;
-    if (ipOk) return { type: 'none', msg: 'នៅតែភ្ជាប់ WiFi កន្លែងធ្វើការ — មិនកត់ចេញ' };
     const br = branches().find(b => b.id === (open.branchId || 'b1'));
-    if (br && br.loc) {          // ស្កេនចេញ៖ ត្រូវដាច់ WiFi «និង» ចេញពីទីតាំង
+    if (!(br && br.loc) && ipOk) return { type: 'none', msg: 'នៅតែភ្ជាប់ WiFi កន្លែងធ្វើការ — មិនកត់ចេញ' };
+    if (br && br.loc) {          // ស្កេនចេញ៖ សម្រេចតាមទីតាំង (WiFi មិនសំខាន់)
       const p = await getPos().catch(() => null);
       if (!p) return { type: 'none', msg: '📍 រកទីតាំងមិនឃើញ — មិនអាចបញ្ជាក់ថាចេញពីទីតាំង (មិនកត់ចេញ)' };
       if (distM(p, br.loc) <= Number(br.loc.r || 150) + Math.min(p.acc || 0, 100))

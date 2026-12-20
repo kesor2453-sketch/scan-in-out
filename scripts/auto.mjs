@@ -65,7 +65,7 @@ async function claim(id) {
   return r.ok;
 }
 let running = null;
-let LIGHT = false;
+let LIGHT = false, QUICK = false;   // QUICK: Apps Script រៀងរាល់ ១ នាទី — គ្មាន event ពិនិត្យវេនតែ ៥ នាទីម្តង (សន្សំ quota)
 export function run(logger, opts = {}) {
   if (running) return running;
   if (logger) log = logger;
@@ -77,7 +77,7 @@ export function run(logger, opts = {}) {
 async function main() {
   // browser: ពិនិត្យ event មុន — បើគ្មាន ឈប់ភ្លាម (លឿន)
   const evs0 = (await list('clock')).filter(e => e.type === 'join' || e.type === 'leave');
-  if (LIGHT && !evs0.length) return 0;
+  if (!evs0.length && (LIGHT || (QUICK && new Date(NOW).getMinutes() % 5))) return 0;
   const S = (await getDoc('/settings/main')) || {};
   const branches = (S.branches && S.branches.length) ? S.branches : (S.allowedIps?.length ? [{ id: 'b1', name: 'សាខាទី១', ips: S.allowedIps }] : []);
   const branchOfIp = ip => branches.find(b => (b.ips || []).includes(ip)) || null;

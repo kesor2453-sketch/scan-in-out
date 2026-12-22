@@ -180,10 +180,13 @@ async function main() {
  * node scripts/auto.mjs --loop   → រត់ជាប់ ពិនិត្យរៀងរាល់ ៣០ វិនាទី រយៈពេល ~៥ម៉ោង៥០នាទី (workflow ចាប់ផ្តើមវគ្គថ្មីបន្តដោយខ្លួនឯង) */
 if (IS_NODE && process.argv[1] && process.argv[1].endsWith('auto.mjs')) {
   if (process.argv.includes('--loop')) {
-    const END = Date.now() + (5 * 60 + 50) * 60000, sleep = ms => new Promise(r => setTimeout(r, ms));
+    let lastClean = 0; const END = Date.now() + (5 * 60 + 50) * 60000, sleep = ms => new Promise(r => setTimeout(r, ms));
     (async () => {
       while (Date.now() < END) {
         const t0 = Date.now(); QUICK = true; NOW = t0;
+        if (t0 - lastClean > 36e5) {   // ម៉ោងម្តង៖ លុប doc ម៉ោងទូរសព្ទចាស់ៗក្នុង clock (មិនមែនសញ្ញា)
+          try { for (const d of await list('clock')) if (!d.type && t0 - d.created > 6e5) await api('DELETE', `/clock/${d.id}`); lastClean = t0; } catch (_) {}
+        }
         try { await main(); } catch (e) { console.error(new Date().toISOString(), 'ERR', String(e.message || e).slice(0, 120)); }
         await sleep(Math.max(1000, 30000 - (Date.now() - t0)));
       }

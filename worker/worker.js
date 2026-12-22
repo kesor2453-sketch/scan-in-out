@@ -1,16 +1,9 @@
-(function () {
-/* ---- polyfills សម្រាប់ Apps Script ---- */
-function fetch(url, opt) {
-  opt = opt || {};
-  const headers = Object.assign({}, opt.headers || {}); const ct = headers['Content-Type']; delete headers['Content-Type'];
-  const p = { method: String(opt.method || 'get').toLowerCase(), headers, muteHttpExceptions: true };
-  if (opt.body !== undefined) { p.payload = opt.body; p.contentType = ct || 'application/json'; }
-  const r = UrlFetchApp.fetch(url, p), code = r.getResponseCode(), txt = r.getContentText();
-  return Promise.resolve({ ok: code >= 200 && code < 300, status: code, text: () => Promise.resolve(txt), json: () => Promise.resolve(JSON.parse(txt)) });
-}
-function TextEncoder() {} TextEncoder.prototype.encode = function (s) { return s; };
-globalThis.crypto = { subtle: { digest: function (alg, s) { return Promise.resolve(new Uint8Array(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8))); } } };
-/* ======================= ម៉ាស៊ីន (ពី scripts/auto.mjs) ======================= */
+/****************************************************************
+ * វត្តមាន ស្កេនចូល/ចេញអូតូ — Cloudflare Worker
+ * Cron Trigger: * * * * *  (រៀងរាល់ ១ នាទី)
+ * បើក URL របស់ Worker ក្នុង browser = រត់ភ្លាម ហើយបង្ហាញលទ្ធផល
+ * (បង្កើតដោយស្វ័យប្រវត្តិពី scripts/auto.mjs)
+ ****************************************************************/
 // ម៉ាស៊ីនវត្តមានស្វ័យប្រវត្តិ (រត់ដោយ GitHub Actions រៀងរាល់ ៥ នាទី)
 // 1) អានព្រឹត្តិការណ៍ពី Shortcut (collection "clock", field type = join | leave)
 //    join  : ភ្ជាប់ WiFi + នៅក្នុងទីតាំង → ស្កេនចូល (ឬ «ត្រឡប់មកវិញ» បើកំពុងចេញពីទីតាំង)
@@ -190,5 +183,15 @@ async function main() {
 
 if (IS_NODE && process.argv[1] && process.argv[1].endsWith('auto.mjs')) main().catch(e => { console.error(e); process.exit(1); });
 
-return function () { QUICK = true; NOW = Date.now(); return main(); };
-})()
+export default {
+  async scheduled(event, env, ctx) {
+    QUICK = true; NOW = Date.now(); log = console.log;
+    ctx.waitUntil(main());
+  },
+  async fetch(req) {
+    const lines = []; QUICK = false; NOW = Date.now(); log = (...a) => lines.push(a.join(' '));
+    try { await main(); } catch (e) { lines.push('ERROR ' + e.message); }
+    return new Response('✅ Worker ដំណើរការ\n' + new Date(NOW + 7 * 36e5).toISOString().slice(0, 19).replace('T', ' ') + '\n\n' + lines.join('\n'),
+      { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  },
+};

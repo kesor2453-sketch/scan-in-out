@@ -1,18 +1,23 @@
 name: វត្តមានអូតូ (ស្កេនចូល/ចេញ)
+# រត់ជាប់ ២៤ម៉ោង៖ មួយវគ្គ ~៥ម៉ោង៥០នាទី ពិនិត្យសញ្ញា Shortcut រៀងរាល់ ៣០ វិនាទី
+# cron ផ្ញើវគ្គថ្មីរៀងរាល់ ៣០ នាទី → វារង់ចាំក្នុងជួរ ហើយចាប់ផ្តើមភ្លាមពេលវគ្គចាស់បញ្ចប់
 on:
   schedule:
-    - cron: '*/5 * * * *'   # រៀងរាល់ ៥ នាទី (GitHub អាចយឺតបន្តិច)
+    - cron: '*/30 * * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/auto.mjs', '.github/workflows/auto.yml']
 concurrency:
   group: auto-attendance
   cancel-in-progress: false
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 358
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node scripts/auto.mjs
+      - run: node scripts/auto.mjs --loop

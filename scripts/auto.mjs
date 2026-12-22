@@ -175,4 +175,19 @@ async function main() {
   log(`done · events ${events.length} · shifts checked ${shifts.length}`);
 }
 
-if (IS_NODE && process.argv[1] && process.argv[1].endsWith('auto.mjs')) main().catch(e => { console.error(e); process.exit(1); });
+/* ---------- Node: GitHub Actions ----------
+ * node scripts/auto.mjs          → រត់ម្តង
+ * node scripts/auto.mjs --loop   → រត់ជាប់ ពិនិត្យរៀងរាល់ ៣០ វិនាទី រយៈពេល ~៥ម៉ោង៥០នាទី (workflow ចាប់ផ្តើមវគ្គថ្មីបន្តដោយខ្លួនឯង) */
+if (IS_NODE && process.argv[1] && process.argv[1].endsWith('auto.mjs')) {
+  if (process.argv.includes('--loop')) {
+    const END = Date.now() + (5 * 60 + 50) * 60000, sleep = ms => new Promise(r => setTimeout(r, ms));
+    (async () => {
+      while (Date.now() < END) {
+        const t0 = Date.now(); QUICK = true; NOW = t0;
+        try { await main(); } catch (e) { console.error(new Date().toISOString(), 'ERR', String(e.message || e).slice(0, 120)); }
+        await sleep(Math.max(1000, 30000 - (Date.now() - t0)));
+      }
+      console.log('loop finished');
+    })();
+  } else main().catch(e => { console.error(e); process.exit(1); });
+}

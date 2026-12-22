@@ -435,7 +435,7 @@ const firebaseConfig = {
 /* ======================================================================= */
 
 /* ពិនិត្យកំណែថ្មី → reload ដោយខ្លួនឯង (ការពារទំព័រចាស់ក្នុង cache) */
-const APP_VERSION = '2026-12-15e';
+const APP_VERSION = '2026-12-22a';
 (async () => { try {
   const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text();
   const m = t.match(/APP_VERSION = '([^']+)'/);
@@ -690,7 +690,7 @@ async function init() {
 
 /* ដំណើរការ event ពី Shortcut ដែលកំពុងរង់ចាំ (ដូច GitHub) ពេលបើកទំព័រ */
 async function runAuto() {
-  try { const m = await import('./scripts/auto.mjs?v=4'); return await m.run(() => {}, { light: true }); } catch (e) { console.warn('auto', e); return 0; }
+  try { const m = await import('./scripts/auto.mjs?v=5'); return await m.run(() => {}, { light: true }); } catch (e) { console.warn('auto', e); return 0; }
 }
 async function shiftOf(key) { if (!key) return null; const s = await db.collection('shifts').doc(key).get(); return s.exists && !s.data().deleted ? eff({ key, ...s.data() }, key) : null; }
 /* រកវេនកំពុងបើកពិតប្រាកដពីតារាង shifts (មិនពឹងតែ state) ហើយជួសជុល state បើខុស */

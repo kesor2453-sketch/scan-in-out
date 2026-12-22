@@ -1,23 +1,8 @@
-// បង្កើត apps-script/Code.gs ពី scripts/auto.mjs (កូដតែមួយ ប្រើទាំង GitHub, browser និង Google Apps Script)
+// បង្កើត apps-script/engine.js (ម៉ាស៊ីន ទាញយកដោយ Apps Script រៀងរាល់ការរត់) និង apps-script/Code.gs (loader តូច — បិទភ្ជាប់តែម្តង)
 import { readFileSync, writeFileSync } from 'node:fs';
 const core = readFileSync(new URL('./auto.mjs', import.meta.url), 'utf8').replace(/^export /gm, '');
-const header = `/****************************************************************
- * វត្តមាន ស្កេនចូល/ចេញអូតូ — Google Apps Script (រត់រៀងរាល់ ១ នាទី)
- * ១) script.google.com → New project → បិទភ្ជាប់កូដទាំងអស់នេះ → Save
- * ២) ជ្រើស function «installTrigger» → Run → Allow (អនុញ្ញាត)
- * រួចរាល់! វានឹងដំណើរការសញ្ញាពី Shortcut និងស្កេនចេញអូតូ រៀងរាល់ ១ នាទី
- * (កូដនេះបង្កើតដោយស្វ័យប្រវត្តិពី scripts/auto.mjs — កុំកែដោយដៃ)
- ****************************************************************/
-
-function installTrigger() {
-  ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'processAttendance') ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('processAttendance').timeBased().everyMinutes(1).create();
-  processAttendance();
-  Logger.log('✅ បានដំឡើងរួច — រត់រៀងរាល់ ១ នាទី');
-}
-function processAttendance() { QUICK = true; NOW = Date.now(); return main(); }
-
-/* ---- polyfills: fetch / crypto / TextEncoder សម្រាប់ Apps Script ---- */
+const engine = `(function () {
+/* ---- polyfills សម្រាប់ Apps Script ---- */
 function fetch(url, opt) {
   opt = opt || {};
   const headers = Object.assign({}, opt.headers || {}); const ct = headers['Content-Type']; delete headers['Content-Type'];
@@ -26,12 +11,39 @@ function fetch(url, opt) {
   const r = UrlFetchApp.fetch(url, p), code = r.getResponseCode(), txt = r.getContentText();
   return Promise.resolve({ ok: code >= 200 && code < 300, status: code, text: () => Promise.resolve(txt), json: () => Promise.resolve(JSON.parse(txt)) });
 }
-var TextEncoder = function () {}; TextEncoder.prototype.encode = function (s) { return s; };
-var crypto = { subtle: { digest: function (alg, s) { return Promise.resolve(new Uint8Array(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8))); } },
-  getRandomValues: function (a) { for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256); return a; } };
-globalThis.crypto = crypto;
-
-/* ======================= ម៉ាស៊ីន (ពី auto.mjs) ======================= */
+function TextEncoder() {} TextEncoder.prototype.encode = function (s) { return s; };
+globalThis.crypto = { subtle: { digest: function (alg, s) { return Promise.resolve(new Uint8Array(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8))); } } };
+/* ======================= ម៉ាស៊ីន (ពី scripts/auto.mjs) ======================= */
+${core}
+return function () { QUICK = true; NOW = Date.now(); return main(); };
+})()
 `;
-writeFileSync(new URL('../apps-script/Code.gs', import.meta.url), header + core);
-console.log('apps-script/Code.gs written');
+writeFileSync(new URL('../apps-script/engine.js', import.meta.url), engine);
+writeFileSync(new URL('../apps-script/Code.gs', import.meta.url), `/****************************************************************
+ * វត្តមាន ស្កេនចូល/ចេញអូតូ — Google Apps Script (រត់រៀងរាល់ ១ នាទី)
+ * ១) បិទភ្ជាប់កូដនេះ → Save   ២) ជ្រើស installTrigger → Run → Allow
+ * កូដនេះទាញយកម៉ាស៊ីនថ្មីបំផុតពី GitHub ដោយខ្លួនឯង — មិនបាច់បិទភ្ជាប់ម្តងទៀតពេលមានការកែប្រែ
+ ****************************************************************/
+var ENGINE_URL = 'https://kesor2453-sketch.github.io/scan-in-out/apps-script/engine.js';
+
+function installTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('processAttendance').timeBased().everyMinutes(1).create();
+  CacheService.getScriptCache().remove('engine');
+  processAttendance();
+  Logger.log('✅ បានដំឡើងរួច — រត់រៀងរាល់ ១ នាទី');
+}
+
+function processAttendance() {
+  var cache = CacheService.getScriptCache(), src = cache.get('engine');
+  if (!src) {
+    var r = UrlFetchApp.fetch(ENGINE_URL + '?t=' + Date.now(), { muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) { Logger.log('engine fetch ' + r.getResponseCode()); return; }
+    src = r.getContentText();
+    try { cache.put('engine', src, 600); } catch (e) {}
+  }
+  var run = eval(src);
+  return run();
+}
+`);
+console.log('engine.js + Code.gs written');

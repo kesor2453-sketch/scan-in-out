@@ -76,7 +76,9 @@ export function run(logger, opts = {}) {
 }
 async function main() {
   // browser: ពិនិត្យ event មុន — បើគ្មាន ឈប់ភ្លាម (លឿន)
-  const evs0 = (await list('clock')).filter(e => e.type === 'join' || e.type === 'leave');
+  // អានតែ event join/leave (មិនអាន doc clock-sync របស់ទូរសព្ទ) — សន្សំ quota Firestore (50k reads/ថ្ងៃ)
+  const evs0 = await query({ from: [{ collectionId: 'clock' }],
+    where: { fieldFilter: { field: { fieldPath: 'type' }, op: 'IN', value: { arrayValue: { values: [{ stringValue: 'join' }, { stringValue: 'leave' }] } } } } });
   if (!evs0.length && (LIGHT || (QUICK && new Date(NOW).getMinutes() % 5))) return 0;
   const S = (await getDoc('/settings/main')) || {};
   const branches = (S.branches && S.branches.length) ? S.branches : (S.allowedIps?.length ? [{ id: 'b1', name: 'សាខាទី១', ips: S.allowedIps }] : []);

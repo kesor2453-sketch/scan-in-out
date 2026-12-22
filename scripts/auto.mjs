@@ -140,12 +140,12 @@ async function main() {
         msg = `✅ ស្កេនចូល ${hm(t)} · ${br.name}`;
       } else {
         if (!open) { msg = 'គ្មានវេនបើក'; continue; }
-        // ស្កេនចេញ៖ សម្រេចតាម «ទីតាំង» ជាចម្បង (WiFi មិនសំខាន់) · សាខាគ្មានទីតាំង → ប្រើ WiFi ជំនួស
+        // ស្កេនចេញ៖ «ដាច់ WiFi» ឬ «ចេញពីទីតាំង» មួយណាក៏បាន
+        //  · នៅតែភ្ជាប់ WiFi សាខា ហើយមិនឃើញ GPS នៅក្រៅ → នៅកន្លែងធ្វើការ (មិនកត់)
+        //  · ត្រឡប់មកភ្ជាប់ WiFi / មកដល់ទីតាំងវិញក្នុង ៣០ នាទី → បន្តវេន (leftAt ត្រូវលុប)
         const br = branches.find(b => b.id === (open.branchId || 'b1'));
-        if (br?.loc) {
-          if (!pos) { msg = 'គ្មាន GPS — មិនអាចបញ្ជាក់ថាចេញពីទីតាំង (មិនកត់ចេញ)'; continue; }
-          if (distM(pos, br.loc) <= Number(br.loc.r || 150) + TOL) { msg = 'នៅក្នុងទីតាំងនៅឡើយ — មិនកត់ចេញ'; continue; }
-        } else if (branchOfIp(ip)) { msg = 'នៅតែភ្ជាប់ WiFi សាខា'; continue; }
+        const onWifi = !!branchOfIp(ip), outside = !!(br?.loc && pos && distM(pos, br.loc) > Number(br.loc.r || 150) + TOL);
+        if (onWifi && !outside) { msg = 'នៅតែភ្ជាប់ WiFi សាខា — មិនកត់ចេញ'; continue; }
         if (open.leftAt) { msg = 'បានកត់ចេញពីទីតាំងរួច'; continue; }
         await patch(`/shifts/${open.id}`, { leftAt: t, ipOut: ip });
         open.leftAt = t;
@@ -180,10 +180,15 @@ async function main() {
  * node scripts/auto.mjs --loop   → រត់ជាប់ ពិនិត្យរៀងរាល់ ៣០ វិនាទី រយៈពេល ~៥ម៉ោង៥០នាទី (workflow ចាប់ផ្តើមវគ្គថ្មីបន្តដោយខ្លួនឯង) */
 if (IS_NODE && process.argv[1] && process.argv[1].endsWith('auto.mjs')) {
   if (process.argv.includes('--loop')) {
-    let lastClean = 0; const END = Date.now() + (5 * 60 + 50) * 60000, sleep = ms => new Promise(r => setTimeout(r, ms));
+    let lastClean = 0, lastCode = Date.now(); const SELF = (await import('node:fs')).readFileSync(process.argv[1], 'utf8'); const END = Date.now() + (5 * 60 + 50) * 60000, sleep = ms => new Promise(r => setTimeout(r, ms));
     (async () => {
       while (Date.now() < END) {
         const t0 = Date.now(); QUICK = true; NOW = t0;
+        if (t0 - lastCode > 12e4) {   // ២ នាទីម្តង៖ បើមានកូដថ្មីលើ GitHub → បញ្ចប់ ដើម្បីឲ្យវគ្គថ្មី (កូដថ្មី) ចាប់ផ្តើម
+          lastCode = t0;
+          try { const r = await fetch('https://raw.githubusercontent.com/kesor2453-sketch/scan-in-out/main/scripts/auto.mjs?t=' + t0);
+            if (r.ok && (await r.text()) !== SELF) { console.log('new code on GitHub → restart'); break; } } catch (_) {}
+        }
         if (t0 - lastClean > 36e5) {   // ម៉ោងម្តង៖ លុប doc ម៉ោងទូរសព្ទចាស់ៗក្នុង clock (មិនមែនសញ្ញា)
           try { for (const d of await list('clock')) if (!d.type && t0 - d.created > 6e5) await api('DELETE', `/clock/${d.id}`); lastClean = t0; } catch (_) {}
         }

@@ -423,7 +423,7 @@ const firebaseConfig = {
 /* ======================================================================= */
 
 /* ពិនិត្យកំណែថ្មី → reload ដោយខ្លួនឯង (ការពារទំព័រចាស់ក្នុង cache) */
-const APP_VERSION = '2026-12-24b';
+const APP_VERSION = '2026-12-24c';
 (async () => { try {
   const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text();
   const m = t.match(/APP_VERSION = '([^']+)'/);
@@ -463,7 +463,8 @@ function renderSig(id) {
   el.style.display = '';
   el.style.background = !g ? '#f8fafc' : g.ok ? '#ecfdf5' : '#fef2f2';
   el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>📡 សញ្ញាពី Shortcut ចុងក្រោយ</b><button class="ib" title="ពិនិត្យម្តងទៀត" onclick="recheckSig()">🔄</button></div>` +
-    (g ? `<div style="margin-top:4px">${g.ok ? '✅' : '❌'} ${sigText(g)}</div>` : '<div class="muted" style="margin-top:4px">មិនទាន់ទទួលសញ្ញាពី Shortcut ទេ — ចុច ▶ ក្នុង Shortcuts ដើម្បីសាក រួចចុច 🔄</div>');
+    (g ? `<div style="margin-top:4px">${g.ok ? '✅' : '❌'} ${sigText(g)}</div>` : '<div class="muted" style="margin-top:4px">មិនទាន់ទទួលសញ្ញាពី Shortcut ទេ — ចុច ▶ ក្នុង Shortcuts ដើម្បីសាក រួចចុច 🔄</div>' +
+    ((staff[id].sigLog || []).length > 1 ? `<details style="margin-top:6px"><summary class="muted">📜 ប្រវត្តិសញ្ញា (${kh(staff[id].sigLog.length)})</summary>${staff[id].sigLog.map(x => `<div style="font-size:13px;padding:3px 0;border-top:1px solid var(--line)">${x.ok ? '✅' : '❌'} ${x.type === 'join' ? '📶 ចូល' : '🚶 ចេញ'} · ${kh(sdl(x.at))} · ${x.msg}</div>`).join('')}</details>` : '');
 }
 async function recheckSig() {
   const id = $('staff').value; if (!id) return;

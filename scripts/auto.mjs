@@ -164,7 +164,9 @@ async function main() {
       if (st && !msg.startsWith('SKIP')) {          // កត់ «សញ្ញាចុងក្រោយ» សម្រាប់បុគ្គលិកនេះ (ពិនិត្យថា Shortcut ដំណើរការ)
         const ok = !/មិនត្រឹមត្រូវ|ERROR|គ្មានទីតាំង|គ្មាន GPS|មិនមែន WiFi/.test(msg);
         const raw = { lat: String(e.lat ?? fk(/lat/i) ?? '').slice(0, 40), lng: String(e.lng ?? fk(/(lng|lon)/i) ?? '').slice(0, 40), keys: Object.keys(e).filter(k => !['id', 'created', 'pin'].includes(k)).join(',') };
-        try { await patch(`/staff/${id}`, { lastSig: { type: e.type, at: t, msg, ok, ip: String(ip).slice(0, 40), gps: !!pos, raw } }); } catch (_) {}
+        const sig = { type: e.type, at: t, msg, ok, ip: String(ip).slice(0, 40), gps: !!pos };
+        st.sigLog = [sig, ...(Array.isArray(st.sigLog) ? st.sigLog : [])].slice(0, 10);   // ប្រវត្តិសញ្ញា ១០ ចុងក្រោយ
+        try { await patch(`/staff/${id}`, { lastSig: { ...sig, raw }, sigLog: st.sigLog }); } catch (_) {}
       }
     }
   }

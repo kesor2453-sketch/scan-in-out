@@ -440,7 +440,7 @@ const firebaseConfig = {
 /* ======================================================================= */
 
 /* ពិនិត្យកំណែថ្មី → reload ដោយខ្លួនឯង (ការពារទំព័រចាស់ក្នុង cache) */
-const APP_VERSION = '2026-12-23a';
+const APP_VERSION = '2026-12-24a';
 (async () => { try {
   const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text();
   const m = t.match(/APP_VERSION = '([^']+)'/);
@@ -559,7 +559,7 @@ const hcsv = h => { const m = Math.round(Number(h) * 60); return `${Math.floor(m
 const brKey = v => v.branchId || 'b1';
 const brLabel = v => v.branch || brName(brKey(v)) || 'សាខាទី១';
 const brTxt = v => brLabel(v) + (v.branchOut && v.branchOut !== brLabel(v) ? ' → ' + v.branchOut : '');
-const noteOf = v => [v.autoOut ? '🚶 ចេញពីទីតាំង (អូតូ)' : '', !v.outTs && v.leftAt && !leftDue(v) ? '🚶 ចេញពីទីតាំង ' + hm(v.leftAt) : '', v.offsite ? 'ចេញពេលដាច់ WiFi' : '', v.forgot ? '⚠️ ភ្លេចស្កេនចេញ' : '', v.edited ? '✏️ កែដោយ Admin' : ''].filter(Boolean).join(' · ');
+const noteOf = v => [v.autoOut ? '🚶 ចេញពីទីតាំង (អូតូ)' : '', !v.outTs && v.leftAt && !leftDue(v) ? '🚶 ចេញពីទីតាំង ' + hm(v.leftAt) : '', v.manualIn ? '✋ ចូលដោយដៃ (ក្រៅ WiFi/ទីតាំង)' : '', v.manualOut ? '✋ ចេញដោយដៃ (ក្រៅ WiFi/ទីតាំង)' : v.offsite ? 'ចេញពេលដាច់ WiFi' : '', v.forgot ? '⚠️ ភ្លេចស្កេនចេញ' : '', v.edited ? '✏️ កែដោយ Admin' : ''].filter(Boolean).join(' · ');
 
 async function sha(t) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('scan-in-out:' + t));
@@ -767,13 +767,13 @@ function renderToday() {
     $('cardTitle').textContent = '🟢 កំពុងក្នុងវេន';
     $('tIn').textContent = sd(o.inTs); $('tOut').textContent = '--:--';
     $('tStatus').textContent = `បានធ្វើការ ${dur((now() - o.inTs) / 36e5)}` + (o.leftAt ? ` · 🚶 ចេញពីទីតាំង ${kh(hm(o.leftAt))} — នឹងស្កេនចេញអូតូ ${kh(hm(o.leftAt + LEAVE_MIN * 60000))} បើមិនត្រឡប់មកវិញ` : '');
-    btn.innerHTML = '<div style="font-size:40px">👋</div>ស្កេនចេញ<div style="font-size:12px;font-weight:500;opacity:.9">បញ្ចប់វេន</div>'; btn.className = 'big out'; btn.disabled = !canIn();
+    btn.innerHTML = '<div style="font-size:40px">👋</div>ស្កេនចេញ<div style="font-size:12px;font-weight:500;opacity:.9">បញ្ចប់វេន</div>'; btn.className = 'big out'; btn.disabled = !id;
   } else {
     $('cardTitle').textContent = l ? '📋 វេនចុងក្រោយ' : '📋 វេន';
     $('tIn').textContent = l ? sd(l.inTs) : '--:--';
     $('tOut').textContent = l ? (l.forgot ? 'ភ្លេចស្កេន' : sd(l.outTs)) : '--:--';
     $('tStatus').textContent = l ? [l.hours ? `សរុប ${dur(l.hours)}` : '', noteOf(l)].filter(Boolean).join(' · ') : 'មិនទាន់មានវេន';
-    btn.innerHTML = '<div style="font-size:40px">✋</div>ស្កេនចូល<div style="font-size:12px;font-weight:500;opacity:.9">ចាប់ផ្តើមវេន</div>'; btn.className = 'big'; btn.disabled = !id || !canIn();
+    btn.innerHTML = '<div style="font-size:40px">✋</div>ស្កេនចូល<div style="font-size:12px;font-weight:500;opacity:.9">ចាប់ផ្តើមវេន</div>'; btn.className = 'big'; btn.disabled = !id;
   }
 }
 
@@ -796,7 +796,16 @@ async function punch(mode, src) {
     const L = cur.last;
     if (mode !== 'out' && !cur.open && canIn() && L && L.autoOut && L.outTs && now() - L.outTs < ASK_H * 36e5)
       choice = confirm(`ដាច់ WiFi លើស ${LEAVE_MIN} នាទី (ចេញ ${sdl(L.outTs)})\n\nចុច OK = ↩️ បន្តវេនចាស់ (ចូល ${sdl(L.inTs)})\nចុច Cancel = 🆕 ចូលធ្វើការថ្មី`) ? 'continue' : 'new';
-    const r = await doPunch(id, st, mode, src, choice);
+    let manual = false;   // ✋ ស្កេនដោយដៃ៖ ចុចប៊ូតុង ពេលមិននៅលើ WiFi / ក្នុងទីតាំង
+    if (!src && !canIn()) {
+      if (!cur.open) await checkLoc(true).catch(() => null);
+      if (!canIn()) {
+        busy = false;
+        if (!confirm(`⚠️ មិនឃើញ WiFi កន្លែងធ្វើការ ឬទីតាំងសាខា\n\nចុច OK = ✋ ស្កេន${cur.open ? 'ចេញ' : 'ចូល'}ដោយដៃ ម៉ោង ${hm(now())}\n(Admin នឹងឃើញសញ្ញា ✋)`)) { await onStaff(); return; }
+        busy = true; manual = true;
+      }
+    }
+    const r = await doPunch(id, st, mode, src, choice, manual);
     if ($('remember').checked) { ls.set('att_staff', id); ls.set('att_pin', pin); } else { ls.del('att_staff'); ls.del('att_pin'); }
     if (r.type === 'in' || r.type === 'out') {
       if (navigator.vibrate) navigator.vibrate(120);
@@ -809,7 +818,7 @@ async function punch(mode, src) {
   busy = false; await onStaff();
 }
 
-async function doPunch(id, st, mode, src, choice) {
+async function doPunch(id, st, mode, src, choice, manual) {
   const t = now();
   const notWifi = new Error('❌ មិនមែន WiFi កន្លែងធ្វើការទេ (IP ' + (myIp || '?') + ')។ សូមភ្ជាប់ WiFi កន្លែងធ្វើការ ហើយបិទ Mobile Data / VPN');
   const state = await stateOf(id);
@@ -829,9 +838,10 @@ async function doPunch(id, st, mode, src, choice) {
   if (!open) {
     if (mode === 'out') return { type: 'none', msg: '⚠️ ' + st.name + ' មិនមានវេនកំពុងបើកទេ' };
     // ស្កេនចូល៖ WiFi សាខា «ឬ» នៅក្នុងទីតាំង
-    if (!canIn()) throw new Error('❌ មិនមែន WiFi កន្លែងធ្វើការ ហើយក៏មិននៅក្នុងទីតាំងសាខាដែរ\nសូមភ្ជាប់ WiFi ឬទៅដល់ទីតាំងសាខា');
-    const inBr = branchOf(myIp) || locBr;
+    if (!canIn() && !manual) throw new Error('❌ មិនមែន WiFi កន្លែងធ្វើការ ហើយក៏មិននៅក្នុងទីតាំងសាខាដែរ\nសូមភ្ជាប់ WiFi ឬទៅដល់ទីតាំងសាខា');
+    const inBr = branchOf(myIp) || locBr || branches().find(b => b.id === (found.last || {}).branchId) || branches()[0] || { id: 'b1', name: '' };
     const inDist = locBr && locBr.id === inBr.id ? locDist : null;
+    const viaManual = manual && !canIn();
     if (choice === 'continue' && found.last && found.last.autoOut) {      // ↩️ បន្តវេនចាស់
       const FV = firebase.firestore.FieldValue, L = found.last;
       await db.collection('shifts').doc(L.key).update({ outTs: FV.delete(), hours: FV.delete(), autoOut: FV.delete(), offsite: FV.delete(), leftAt: FV.delete() });
@@ -849,12 +859,12 @@ async function doPunch(id, st, mode, src, choice) {
       const ok0 = cs.exists && cs.data().open;
       if (ok0) { const od = await tx.get(db.collection('shifts').doc(cs.data().open)); const o = od.exists && od.data();
         if (o && !o.outTs && !o.forgot && !o.deleted && !leftDue(o)) return false; }   // មានវេនបើកពិតមែន
-      tx.set(ref, { staffId: id, name: st.name, inTs: t, inDate: ymd(t), ipIn: myIp, branchId: inBr.id, branch: inBr.name, inDist, inBy: ipOk ? 'wifi' : 'gps', device: (src === 'shortcut' ? 'Shortcut ' : '') + device });
+      tx.set(ref, { staffId: id, name: st.name, inTs: t, inDate: ymd(t), ipIn: myIp, branchId: inBr.id, branch: inBr.name, inDist, inBy: ipOk ? 'wifi' : viaManual ? 'manual' : 'gps', ...(viaManual ? { manualIn: true } : {}), device: (src === 'shortcut' ? 'Shortcut ' : '') + device });
       tx.set(STATE(id), { open: ref.id, last: ref.id }, { merge: true });
       return true;
     });
     if (!ok) return { type: 'already', msg: st.name + ' កំពុងក្នុងវេនរួចហើយ' };
-    return { type: 'in', msg: `${st.name}\nចូល ${sdl(t)}` };
+    return { type: 'in', msg: `${st.name}\nចូល ${sdl(t)}` + (viaManual ? '\n✋ ស្កេនដោយដៃ' : '') };
   }
 
   /* ===== មានវេនកំពុងបើក ===== */
@@ -881,17 +891,17 @@ async function doPunch(id, st, mode, src, choice) {
   }
   if (!ipOk && src !== 'shortcut') await checkLoc(true).catch(() => null);
   const offsite = !canIn();
-  if (offsite && (src !== 'shortcut' || S.allowOutOffsite === false)) throw notWifi;
+  if (offsite && !manual && (src !== 'shortcut' || S.allowOutOffsite === false)) throw notWifi;
   const outDist = locBr ? locDist : null;
   const gapMin = (t - open.inTs) / 60000;
   if (gapMin < Number(S.minGapMin || 0)) return { type: 'none', msg: 'ទើបតែស្កេនចូល (' + sdl(open.inTs) + ')។ រង់ចាំបន្តិចសិន' };
 
   const hours = (gapMin / 60).toFixed(2);
   const b2 = db.batch();
-  b2.update(db.collection('shifts').doc(open.key), { outTs: t, hours, offsite, ipOut: myIp, branchOut: (branchOf(myIp) || {}).name || '', outDist });
+  b2.update(db.collection('shifts').doc(open.key), { outTs: t, hours, offsite, ...(offsite && manual ? { manualOut: true } : {}), ipOut: myIp, branchOut: (branchOf(myIp) || {}).name || '', outDist });
   b2.set(STATE(id), { open: null }, { merge: true });
   await b2.commit();
-  return { type: 'out', msg: `${st.name}\nចូល ${sdl(open.inTs)} → ចេញ ${sdl(t)}\nធ្វើការសរុប ${dur(hours)}` + (offsite ? '\n(ចេញពេលដាច់ WiFi)' : '') };
+  return { type: 'out', msg: `${st.name}\nចូល ${sdl(open.inTs)} → ចេញ ${sdl(t)}\nធ្វើការសរុប ${dur(hours)}` + (offsite ? (manual ? '\n✋ ស្កេនចេញដោយដៃ' : '\n(ចេញពេលដាច់ WiFi)') : '') };
 }
 
 const SC_URL = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/clock?key=${firebaseConfig.apiKey}`;

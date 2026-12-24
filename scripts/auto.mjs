@@ -113,9 +113,10 @@ async function main() {
         const br = ipBr || locBr;
         if (!br) { msg = pos ? `មិនមែន WiFi សាខា និងក្រៅទីតាំង` : `IP ${ip} មិនមែន WiFi សាខា (គ្មាន GPS)`; continue; }
         const dist = br.loc && pos ? Math.round(distM(pos, br.loc)) : null;
+        if (open && open.wifiOffAt && !open.leftAt) { await patch(`/shifts/${open.id}`, {}, ['wifiOffAt']); open.wifiOffAt = null; msg = '📶 ភ្ជាប់ WiFi វិញ · វេនបន្ត'; continue; }
         if (open && open.leftAt) {
           const away = t - open.leftAt;
-          if (mode === 'new' || (mode !== 'continue' && away >= LEAVE_MIN * 60000)) {   // «ចូលថ្មី» ឬ ហួស ៣០ នាទី មិនបានជ្រើស → បិទវេនចាស់នៅម៉ោងចេញពីទីតាំង
+          if (mode === 'new' || (mode !== 'continue' && away >= ASK_H * 36e5)) {   // លើស ៤ ម៉ោង ឬ «ចូលថ្មី» → វេនថ្មី   // «ចូលថ្មី» ឬ ហួស ៣០ នាទី មិនបានជ្រើស → បិទវេនចាស់នៅម៉ោងចេញពីទីតាំង
             const hours = ((open.leftAt - open.inTs) / 36e5).toFixed(2);
             await patch(`/shifts/${open.id}`, { outTs: open.leftAt, hours, autoOut: true, offsite: true });
             Object.assign(open, { outTs: open.leftAt, hours, autoOut: true });
@@ -123,7 +124,7 @@ async function main() {
             await patch(`/shifts/${open.id}`, {}, ['leftAt']); open.leftAt = null; msg = '↩️ ត្រឡប់មកវិញ · វេនបន្ត'; continue;
           }
         } else if (open) { msg = 'កំពុងក្នុងវេនរួចហើយ'; continue; }
-        if (!openOf(id) && mode === 'continue') {      // «បន្តវេនចាស់» → បើកវេនដែលបានបិទអូតូឡើងវិញ (ក្នុង ២៤ ម៉ោង)
+        if (!openOf(id) && mode !== 'new') {      // ត្រឡប់មកវិញក្នុង ៤ ម៉ោង → បន្តវេនចាស់អូតូ (លើស ៤ ម៉ោង → វេនថ្មី)
           const last = lastOf(id);
           if (last && last.autoOut && last.outTs && t - last.outTs < ASK_H * 36e5) {
             await patch(`/shifts/${last.id}`, {}, ['outTs', 'hours', 'autoOut', 'offsite', 'leftAt']);
@@ -144,12 +145,18 @@ async function main() {
         //  · នៅតែភ្ជាប់ WiFi សាខា ហើយមិនឃើញ GPS នៅក្រៅ → នៅកន្លែងធ្វើការ (មិនកត់)
         //  · ត្រឡប់មកភ្ជាប់ WiFi / មកដល់ទីតាំងវិញក្នុង ៣០ នាទី → បន្តវេន (leftAt ត្រូវលុប)
         const br = branches.find(b => b.id === (open.branchId || 'b1'));
-        const onWifi = !!branchOfIp(ip), outside = !!(br?.loc && pos && distM(pos, br.loc) > Number(br.loc.r || 150) + TOL);
-        if (onWifi && !outside) { msg = 'នៅតែភ្ជាប់ WiFi សាខា — មិនកត់ចេញ'; continue; }
+        const onWifi = !!branchOfIp(ip), dist = br?.loc && pos ? distM(pos, br.loc) : null;
+        const outside = br?.loc ? (dist !== null && dist > Number(br.loc.r || 150) + TOL) : !onWifi;   // សាខាគ្មានទីតាំង → ប្រើ WiFi
         if (open.leftAt) { msg = 'បានកត់ចេញពីទីតាំងរួច'; continue; }
-        await patch(`/shifts/${open.id}`, { leftAt: t, ipOut: ip });
-        open.leftAt = t;
-        msg = `🚶 ចេញពីទីតាំង ${hm(t)}`;
+        if (!outside) {   // ដាច់ WiFi តែនៅក្នុងទីតាំង (ឬគ្មាន GPS) → ចាំម៉ោងដាច់ WiFi ដំបូង រង់ចាំបញ្ជាក់ថាចេញពីទីតាំង
+          if (onWifi) { msg = 'នៅតែភ្ជាប់ WiFi សាខា — មិនកត់ចេញ'; continue; }
+          if (!open.wifiOffAt) { await patch(`/shifts/${open.id}`, { wifiOffAt: t }); open.wifiOffAt = t; }
+          msg = `📴 ដាច់ WiFi ${hm(open.wifiOffAt)} · ${pos ? 'នៅក្នុងទីតាំង' : 'គ្មាន GPS'} — រង់ចាំចេញពីទីតាំង`; continue;
+        }
+        const t0 = open.wifiOffAt && open.wifiOffAt < t && t - open.wifiOffAt < ASK_H * 36e5 ? open.wifiOffAt : t;   // ម៉ោងចេញដំបូង
+        await patch(`/shifts/${open.id}`, { leftAt: t0, ipOut: ip }, open.wifiOffAt ? ['wifiOffAt'] : []);
+        open.leftAt = t0;
+        msg = `🚶 ចេញពីទីតាំង ${hm(open.leftAt)}`;
       }
     } catch (err) { msg = 'ERROR ' + err.message; }
     finally {

@@ -229,45 +229,28 @@
         <button class="btn orange" onclick="copySc('leave')">📋 កូដ «ចេញ»</button>
       </div>
       <div style="font-size:14px;line-height:1.8;background:#f8fafc;border-radius:14px;padding:12px 14px">
-        <b>B. ស្កេនចេញ — Automation «Leave» (ចេញពីទីតាំង)</b> <span class="muted">(ធ្វើមុន)</span>
+        <b>🧹 ជំហាន ០ · លុប automation ចាស់ទាំងអស់</b>
+        <p>Shortcuts → <b>Automation</b> → អូសពីស្តាំទៅឆ្វេងលើនីមួយៗ → <b>Delete</b></p>
+        <b>⭐ Action ៤ ដូចគ្នា (ប្រើក្នុង automation ទាំង ៤)</b>
         <ol style="padding-left:20px">
-          <li>Automation → <b>+</b> → <b>Leave</b> → Location: ជ្រើសទីតាំងសាខា (កាំ ~១៥០ ម) → <b>Any Time</b> → <b>Run Immediately</b> → <b>Create New Shortcut</b> <span class="muted">(សាខានីមួយៗ automation មួយ)</span></li>
-          <li><b>Get Current IP Address</b> → ប្តូរ <b>Local</b> ជា <b>External</b></li>
+          <li><b>Get Current IP Address</b> → ចុច <b>Local</b> ប្តូរជា <b>External</b></li>
           <li><b>Get Current Location</b></li>
-          <li><b>Text</b> → បិទភ្ជាប់ <b>កូដ «ចេញ»</b> → ប្តូរ <code>IP</code> = <b>Current IP Address</b>, <code>LAT</code> = <b>Current Location › Latitude</b>, <code>LNG</code> = <b>Current Location › Longitude</b></li>
-          <li><b>Get Contents of URL</b> → បិទភ្ជាប់ <b>URL</b> → ▸ → Method <b>POST</b> → <b>កុំដាក់ Headers</b> → Request Body <b>File</b> → <b>Text</b></li>
-          <li><b>Show Notification</b> → វាយ <code>🚶 ចេញពីទីតាំង</code></li>
-          <li><b>Date</b> (Current Date) → <b>Save File</b> → Save to <b>Shortcuts</b> folder · ឈ្មោះ <code>scanout.txt</code> · បិទ <b>Ask Where to Save</b> · បើក <b>Overwrite If File Exists</b></li>
+          <li><b>Text</b> → Paste <b>កូដ «ចូល»</b> ឬ <b>កូដ «ចេញ»</b> → ចុចពីរដងលើពាក្យ <code>IP</code> → <b>Current IP Address</b> · <code>LAT</code> → <b>Current Location</b> › <b>Latitude</b> · <code>LNG</code> → <b>Current Location</b> › <b>Longitude</b> <span class="muted">(កុំលុបសញ្ញា ")</span></li>
+          <li><b>Get Contents of URL</b> → Paste <b>URL</b> → ចុច <b>›</b> → Method <b>POST</b> · <b>គ្មាន Headers</b> · Request Body <b>File</b> → ជ្រើស <b>Text</b></li>
         </ol>
-        <b>B2. ស្កេនចេញ — Automation «Wi-Fi Disconnected»</b>
-        <ol style="padding-left:20px">
-          <li>Automation → <b>+</b> → <b>Wi-Fi</b> → WiFi សាខា → <b>Leaving</b> (Is Disconnected) → <b>Run Immediately</b> → <b>Create New Shortcut</b></li>
-          <li>ដាក់ action ដូច B ទាំងអស់ (Get Current IP · Get Current Location · Text កូដ «ចេញ» · Get Contents of URL · Show Notification · Date · Save File)</li>
-        </ol>
-        <b>A. ស្កេនចូល — Automation «Wi-Fi Is Joined»</b>
-        <ol style="padding-left:20px">
-          <li>Automation → <b>+</b> → <b>Wi-Fi</b> → WiFi គ្រប់សាខា → <b>Is Joined</b> → <b>Run Immediately</b> → <b>Create New Shortcut</b></li>
-          <li><b>Wait</b> → 10 seconds</li>
-          <li><b>Get File</b> → <code>scanout.txt</code> ក្នុង Shortcuts folder · បិទ <b>Error If Not Found</b></li>
-          <li><b>Get Time Between Dates</b> → រវាង <b>File</b> និង <b>Current Date</b> ជា <b>Minutes</b></li>
-          <li><b>If</b> → Time Between Dates → <b>is between</b> <code>31</code> និង <code>240</code> (លើស ៤ ម៉ោង = វេនថ្មីដោយខ្លួនឯង)</li>
-          <li>&nbsp;&nbsp;ក្នុង If: <b>Choose from Menu</b> → Prompt <code>ត្រឡប់មកវិញលើស ៣០ នាទី</code> → ជម្រើស <code>↩️ បន្តវេនចាស់</code> និង <code>🆕 ចូលធ្វើការថ្មី</code></li>
-          <li>&nbsp;&nbsp;ក្រោម ↩️: <b>Text</b> <code>continue</code> → <b>Set Variable</b> ឈ្មោះ <code>Mode</code></li>
-          <li>&nbsp;&nbsp;ក្រោម 🆕: <b>Text</b> <code>new</code> → <b>Set Variable</b> <code>Mode</code></li>
-          <li>ក្រោយ <b>End If</b>: <b>Get Current IP Address</b> (External) → <b>Get Current Location</b></li>
-          <li><b>Text</b> → <b>កូដ «ចូល»</b> → ប្តូរ <code>IP</code>, <code>LAT</code>, <code>LNG</code> ដូច B · ប្តូរ <code>MODE</code> = variable <b>Mode</b></li>
-          <li><b>Get Contents of URL</b> → ដូច B ជំហាន ៥</li>
-          <li><b>Show Notification</b> → វាយ <code>✅ មកដល់កន្លែងធ្វើការ</code></li>
-        </ol>
-        <b>C. (ជម្រើស) ស្កេនចូលតាមទីតាំង ពេលគ្មាន WiFi</b>
-        <ol style="padding-left:20px">
-          <li>Automation → <b>+</b> → <b>Arrive</b> → ជ្រើសទីតាំងសាខា (Location) → <b>Run Immediately</b> → <b>Create New Shortcut</b></li>
-          <li>ដាក់ action ដូច A ជំហាន ៩-១១ (Get Current IP Address → Get Current Location → Text កូដ «ចូល» → Get Contents of URL) ហើយលុបពាក្យ <code>MODE</code> ចោល</li>
-        </ol>
-        <p class="muted">ស្កេនចូល៖ ភ្ជាប់ WiFi <b>ឬ</b> មកដល់ទីតាំង។ ស្កេនចេញ៖ សម្រេចតាម <b>ទីតាំង</b> (ចេញពីទីតាំង ៣០ នាទី)។ Automation «Wi-Fi Is Disconnected» ចាស់ អាចលុបចោលបាន។</p>
-        <b>📍 Location</b>
-        <p>ពេល Shortcuts សួរសិទ្ធិ Location ចុច <b>Allow</b> (Always Allow)។</p>
-        <p class="muted">Automation ចាស់ដែលប្រើ «Open URLs» សូមលុបចោល ឬជំនួសដោយជំហានខាងលើ។</p>
+        <b>A · ភ្ជាប់ WiFi → ស្កេនចូល</b>
+        <p>Automation → <b>+</b> → <b>Wi-Fi</b> → ជ្រើស WiFi ក្លីនិក → <b>Joining</b> → <b>Run Immediately</b> → <b>Next</b> → <b>Create New Shortcut</b> → Action ៤ ជាមួយ <b>កូដ «ចូល»</b></p>
+        <b>B · ដាច់ WiFi → ស្កេនចេញ</b>
+        <p>Automation → <b>+</b> → <b>Wi-Fi</b> → WiFi ក្លីនិក → <b>Leaving</b> → <b>Run Immediately</b> → <b>Create New Shortcut</b> → Action ៤ ជាមួយ <b>កូដ «ចេញ»</b></p>
+        <b>C · មកដល់ទីតាំង → ស្កេនចូល</b>
+        <p>Automation → <b>+</b> → <b>Arrive</b> → Location: ក្លីនិក (កាំ ~២០០ ម) → <b>Any Time</b> → <b>Run Immediately</b> → <b>Create New Shortcut</b> → Action ៤ ជាមួយ <b>កូដ «ចូល»</b></p>
+        <b>D · ចេញពីទីតាំង → ស្កេនចេញ</b>
+        <p>Automation → <b>+</b> → <b>Leave</b> → Location: ក្លីនិក (កាំ ~២០០ ម) → <b>Any Time</b> → <b>Run Immediately</b> → <b>Create New Shortcut</b> → Action ៤ ជាមួយ <b>កូដ «ចេញ»</b></p>
+        <b>✅ សាក</b>
+        <p>បើក automation មួយ → ចុច <b>▶</b> → រួចមើលផ្ទាំង <b>📡 សញ្ញាចុងក្រោយ</b> ខាងលើ ត្រូវតែលោតម៉ោងថ្មី</p>
+        <b>📍 ការកំណត់ iPhone</b>
+        <p>Settings → Privacy &amp; Security → <b>Location Services</b> បើក → <b>Shortcuts</b> = <b>While Using</b> + <b>Precise Location</b> បើក · បិទ <b>Low Power Mode</b></p>
+        <p class="muted">ម៉ាស៊ីនសម្រេចដោយខ្លួនឯង៖ ដាច់ WiFi + ក្រៅទីតាំង → កត់ម៉ោងចេញដំបូង · មិនមកវិញ ៣០ នាទី → ស្កេនចេញអូតូ · មកវិញក្រោម ៤ ម៉ោង → បន្តវេន · លើស ៤ ម៉ោង → វេនថ្មី</p>
       </div>
     </details>
   </div>
@@ -440,7 +423,7 @@ const firebaseConfig = {
 /* ======================================================================= */
 
 /* ពិនិត្យកំណែថ្មី → reload ដោយខ្លួនឯង (ការពារទំព័រចាស់ក្នុង cache) */
-const APP_VERSION = '2026-12-24a';
+const APP_VERSION = '2026-12-24b';
 (async () => { try {
   const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text();
   const m = t.match(/APP_VERSION = '([^']+)'/);
@@ -906,7 +889,7 @@ async function doPunch(id, st, mode, src, choice, manual) {
 
 const SC_URL = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/clock?key=${firebaseConfig.apiKey}`;
 async function copySc(kind) {
-  if (kind === 'help') return toast('📲', 'របៀបប្រើ', 'ចម្លង URL និងកូដ ម្តងមួយៗ\nហើយបិទភ្ជាប់ក្នុង Shortcuts តាមជំហាន A និង B ខាងក្រោម');
+  if (kind === 'help') return toast('📲', 'របៀបប្រើ', 'ចម្លង URL និងកូដ ម្តងមួយៗ\nហើយបិទភ្ជាប់ក្នុង Shortcuts តាមជំហាន A B C D ខាងក្រោម');
   let text = SC_URL;
   if (kind !== 'url') {
     const id = $('staff').value;
@@ -917,9 +900,9 @@ async function copySc(kind) {
     }
     if (!id || !pin) return toast('⚠️', 'ខ្វះព័ត៌មាន', 'សូមជ្រើសឈ្មោះ និងវាយ PIN ខាងលើសិន');
     if (!(await credOk(staff[id]))) return toast('❌', 'PIN មិនត្រឹមត្រូវ', 'សូមពិនិត្យ PIN ម្តងទៀត');
-    text = JSON.stringify({ fields: { type: { stringValue: kind }, staffId: { stringValue: id }, pin: { stringValue: pin }, ip: { stringValue: 'IP' }, lat: { stringValue: 'LAT' }, lng: { stringValue: 'LNG' }, ...(kind === 'join' ? { mode: { stringValue: 'MODE' } } : {}) } });
+    text = JSON.stringify({ fields: { type: { stringValue: kind }, staffId: { stringValue: id }, pin: { stringValue: pin }, ip: { stringValue: 'IP' }, lat: { stringValue: 'LAT' }, lng: { stringValue: 'LNG' } } });
   }
-  try { await navigator.clipboard.writeText(text); toast('📋', 'បានចម្លង', kind === 'url' ? 'URL សម្រាប់ «Get Contents of URL»' : `កូដ «${kind === 'join' ? 'ចូល' : 'ចេញ'}» សម្រាប់ «Text»\nកុំភ្លេចប្តូរ IP, LAT, LNG${kind === 'join' ? ', MODE' : ''} ជា variable`); }
+  try { await navigator.clipboard.writeText(text); toast('📋', 'បានចម្លង', kind === 'url' ? 'URL សម្រាប់ «Get Contents of URL»' : `កូដ «${kind === 'join' ? 'ចូល' : 'ចេញ'}» សម្រាប់ «Text»\nកុំភ្លេចប្តូរ IP, LAT, LNG ជា variable`); }
   catch (e) { prompt('ចម្លងអក្សរនេះ៖', text); }
 }
 async function copyLink(mode) {

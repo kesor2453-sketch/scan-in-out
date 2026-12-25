@@ -261,6 +261,11 @@
 <div id="editBox">
   <div class="card" style="max-width:380px;width:100%;margin:0">
     <h3 id="eTitle">✏️ កែវេន</h3>
+    <div id="eAddRow" style="display:none">
+      <label>👤 បុគ្គលិក</label><select id="eStaff"></select>
+      <label>🏢 សាខា</label><select id="eBr"></select>
+      <label>📝 មូលហេតុ</label><select id="eWhy"><option>ភ្លេចស្កេន</option><option>ទូរសព្ទរលត់ / អស់ថ្ម</option><option>Shortcut មិនដើរ</option><option>ផ្សេងៗ</option></select>
+    </div>
     <label>🟢 ចូល (ថ្ងៃ-ម៉ោង)</label><input id="eIn" type="datetime-local">
     <label>🔴 ចេញ (ថ្ងៃ-ម៉ោង)</label><input id="eOut" type="datetime-local">
     <div class="row"><input type="checkbox" id="eOpen" onchange="$('eOut').disabled = this.checked"><span>មិនទាន់ចេញ (កំពុងធ្វើការ)</span></div>
@@ -319,6 +324,7 @@
           <h3>📊 របាយការណ៍ប្រចាំថ្ងៃ</h3>
           <div class="toolbar">
             <input type="date" id="repDate" onchange="loadReport()">
+            <button class="btn green" onclick="addShift()">➕ បន្ថែមវេន</button>
             <button class="btn gray" onclick="exportCsv()">⬇️ CSV</button>
           </div>
           <div class="stats">
@@ -423,7 +429,7 @@ const firebaseConfig = {
 /* ======================================================================= */
 
 /* ពិនិត្យកំណែថ្មី → reload ដោយខ្លួនឯង (ការពារទំព័រចាស់ក្នុង cache) */
-const APP_VERSION = '2026-12-24c';
+const APP_VERSION = '2026-12-25a';
 (async () => { try {
   const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text();
   const m = t.match(/APP_VERSION = '([^']+)'/);
@@ -543,7 +549,7 @@ const hcsv = h => { const m = Math.round(Number(h) * 60); return `${Math.floor(m
 const brKey = v => v.branchId || 'b1';
 const brLabel = v => v.branch || brName(brKey(v)) || 'សាខាទី១';
 const brTxt = v => brLabel(v) + (v.branchOut && v.branchOut !== brLabel(v) ? ' → ' + v.branchOut : '');
-const noteOf = v => [v.autoOut ? '🚶 ចេញពីទីតាំង (អូតូ)' : '', !v.outTs && v.leftAt && !leftDue(v) ? '🚶 ចេញពីទីតាំង ' + hm(v.leftAt) : '', v.manualIn ? '✋ ចូលដោយដៃ (ក្រៅ WiFi/ទីតាំង)' : '', v.manualOut ? '✋ ចេញដោយដៃ (ក្រៅ WiFi/ទីតាំង)' : v.offsite ? 'ចេញពេលដាច់ WiFi' : '', v.forgot ? '⚠️ ភ្លេចស្កេនចេញ' : '', v.edited ? '✏️ កែដោយ Admin' : ''].filter(Boolean).join(' · ');
+const noteOf = v => [v.autoOut ? '🚶 ចេញពីទីតាំង (អូតូ)' : '', !v.outTs && v.leftAt && !leftDue(v) ? '🚶 ចេញពីទីតាំង ' + hm(v.leftAt) : '', v.manualIn ? '✋ ចូលដោយដៃ (ក្រៅ WiFi/ទីតាំង)' : '', v.manualOut ? '✋ ចេញដោយដៃ (ក្រៅ WiFi/ទីតាំង)' : v.offsite ? 'ចេញពេលដាច់ WiFi' : '', v.forgot ? '⚠️ ភ្លេចស្កេនចេញ' : '', v.added ? '➕ បន្ថែមដោយ Admin' + (v.addedWhy ? ' (' + v.addedWhy + ')' : '') : v.edited ? '✏️ កែដោយ Admin' : ''].filter(Boolean).join(' · ');
 
 async function sha(t) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('scan-in-out:' + t));
@@ -1079,7 +1085,7 @@ const fromLocal = v => v ? new Date(v + ':00+07:00').getTime() : null;
 let editing = null;
 function editShift(key) {
   const r = report.rows.find(x => x.key === key); if (!r) return;
-  editing = r;
+  editing = r; $('eAddRow').style.display = 'none';
   $('eTitle').textContent = '✏️ កែវេន · ' + r.name;
   $('eIn').value = toLocal(r.inTs);
   $('eOut').value = toLocal(r.outTs);
@@ -1087,7 +1093,43 @@ function editShift(key) {
   $('eHours').textContent = r.hours ? 'ម៉ោងសរុបបច្ចុប្បន្ន៖ ' + dur(r.hours) : '';
   $('editBox').style.display = 'flex';
 }
+/* ➕ Admin បន្ថែមវេន (ថ្ងៃដែលមកធ្វើការ តែភ្លេចស្កេន ឬទូរសព្ទរលត់) */
+function addShift() {
+  editing = null;
+  const list = Object.entries(staff).filter(([, v]) => v.active !== false).sort((a, b) => a[1].name.localeCompare(b[1].name));
+  if (!list.length) return toast('⚠️', 'គ្មានបុគ្គលិក', 'សូមបន្ថែមបុគ្គលិកសិន');
+  $('eStaff').innerHTML = list.map(([id, v]) => `<option value="${id}">${v.name}</option>`).join('');
+  const brs = branches();
+  $('eBr').innerHTML = (brs.length ? brs : [{ id: 'b1', name: 'សាខាទី១' }]).map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+  const d = $('repDate').value || ymd(now()), i0 = fromLocal(d + 'T07:00'), o0 = fromLocal(d + 'T19:00');
+  $('eIn').value = toLocal(i0); $('eOut').value = o0 <= now() ? toLocal(o0) : '';
+  $('eOpen').checked = false; $('eOut').disabled = false;
+  $('eTitle').textContent = '➕ បន្ថែមវេន'; $('eHours').textContent = 'ដាក់ថ្ងៃ-ម៉ោងចូល និងចេញពិតប្រាកដ';
+  $('eAddRow').style.display = ''; $('editBox').style.display = 'flex';
+}
+async function saveAdd() {
+  const id = $('eStaff').value, st = staff[id], br = branches().find(b => b.id === $('eBr').value) || { id: $('eBr').value, name: $('eBr').selectedOptions[0]?.text || '' };
+  const inTs = fromLocal($('eIn').value), open = $('eOpen').checked, outTs = open ? null : fromLocal($('eOut').value);
+  if (!id || !inTs) return toast('⚠️', 'ខ្វះព័ត៌មាន', 'សូមជ្រើសបុគ្គលិក និងថ្ងៃ-ម៉ោងចូល');
+  if (!open && !outTs) return toast('⚠️', 'ខ្វះព័ត៌មាន', 'សូមបញ្ចូលថ្ងៃ-ម៉ោងចេញ ឬធីក «មិនទាន់ចេញ»');
+  if (!open && outTs <= inTs) return toast('⚠️', 'មិនត្រឹមត្រូវ', 'ម៉ោងចេញត្រូវក្រោយម៉ោងចូល');
+  if (inTs > now() || (outTs && outTs > now())) return toast('⚠️', 'មិនត្រឹមត្រូវ', 'មិនអាចដាក់ពេលអនាគតបានទេ');
+  const q = await db.collection('shifts').where('staffId', '==', id).get(), end = outTs || now();
+  const clash = q.docs.map(d => d.data()).find(v => !v.deleted && v.inTs < end && (v.outTs || now()) > inTs);
+  if (clash && !confirm(`⚠️ ${st.name} មានវេនជាន់គ្នារួចហើយ\n(${sdl(clash.inTs)} → ${clash.outTs ? sdl(clash.outTs) : 'កំពុងធ្វើការ'})\n\nនៅតែបន្ថែម?`)) return;
+  const stt = await stateOf(id);
+  if (open && stt.open) { const o = await shiftOf(stt.open); if (o && !o.outTs && !o.forgot && !o.deleted) return toast('⚠️', 'មិនអាចធ្វើបាន', st.name + ' មានវេនកំពុងបើករួចហើយ'); }
+  const ref = db.collection('shifts').doc(), b = db.batch();
+  b.set(ref, { staffId: id, name: st.name, inTs, inDate: ymd(inTs), ...(open ? {} : { outTs, hours: fh((outTs - inTs) / 36e5) }),
+    branchId: br.id, branch: br.name, inBy: 'admin', added: true, addedWhy: $('eWhy').value, edited: true, editedAt: now(), device: 'Admin' });
+  if (open) b.set(STATE(id), { open: ref.id, last: ref.id }, { merge: true });
+  await b.commit();
+  $('editBox').style.display = 'none';
+  toast('✅', 'បានបន្ថែមវេន', st.name + '\n' + sdl(inTs) + (open ? ' · កំពុងធ្វើការ' : ' → ' + sdl(outTs) + '\nសរុប ' + dur((outTs - inTs) / 36e5)));
+  $('repDate').value = ymd(inTs); loadReport(); loadMonth(); loadSheet();
+}
 async function saveEdit() {
+  if (!editing) return saveAdd();
   const r = editing, FV = firebase.firestore.FieldValue;
   const inTs = fromLocal($('eIn').value), open = $('eOpen').checked, outTs = open ? null : fromLocal($('eOut').value);
   if (!inTs) return toast('⚠️', 'ខ្វះព័ត៌មាន', 'សូមបញ្ចូលថ្ងៃ-ម៉ោងចូល');
